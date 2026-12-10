@@ -607,7 +607,4 @@ def notebook_cell(part: int, key: str, first: bool) -> tuple[str, str]:
         lines += ["**SQL を実行したら見るところ**", ""]
         lines += [f"- {p}" for p in s["points"]]
         lines.append("")
-    if first:
-        lines.append(f"> この Part の図解は、各節の SQL の前に入っています。まとめて読むときは `guide/{g['file']}` を"
-                     "ダウンロードしてブラウザで開いてください。")
     return ("図解 全体像" if key == "overview" else f"図解 {key}"), "\n".join(lines).rstrip("\n")
