@@ -1800,6 +1800,62 @@ def part5() -> None:
 - 版の境目の日付は文書マスタ（`YAKKAN_DOCUMENTS`）だけに置き、スキルや指示に書かない
 """)
     nb.guide(5, "overview")
+    nb.md("5-1 の説明", """
+## 5-1 使うデータと、前の Part で作ったものを確かめる
+
+エージェントのツールは、Part 0 の契約データと、Part 2〜4 で作った表・検索サービスを読みます。作り始める前に、次の2つを確かめます。
+
+- 5-1a：自分がどの代理店の担当者として登録されていて、どの契約を照会できるか
+- 5-1b：ツールが読む表と検索サービスが、そろっているか
+""")
+    nb.sql("5-1a 自分の担当代理店と、照会できる契約を見る", CONTEXT + """
+-- Part 0 で、このユーザーを代理店 AG001 の担当者として登録した（CORE.AGENCY_USERS）
+-- POLICIES の行アクセスポリシーで、AG001 の契約だけが見える
+SELECT u.user_name, u.agency_code, a.agency_name, p.policy_no, p.product_name,
+       c.name_kanji AS policyholder, p.coverage_start_ts
+FROM tm_handson.core.agency_users u
+JOIN tm_handson.core.agencies a ON a.agency_code = u.agency_code
+JOIN tm_handson.core.policies p ON p.agency_code = u.agency_code
+JOIN tm_handson.core.customers c ON c.customer_id = p.customer_id
+WHERE u.user_name = CURRENT_USER()
+ORDER BY p.policy_no;
+""")
+    nb.sql("5-1b ツールが読む表と検索サービスがそろっているか確かめる", CONTEXT + """
+-- 「未作成」の行があれば、その Part のセルを先に実行する
+-- ROW_COUNT は表の全行数（行アクセスポリシーで見えない行も含む）
+WITH expected AS (
+  SELECT column1 AS made_in, column2 AS object_schema, column3 AS object_name, column4 AS used_by
+  FROM VALUES
+    ('Part 0',    'CORE',      'POLICIES',         'get_policy_detail'),
+    ('Part 0',    'CORE',      'POLICY_COVERAGES', 'get_policy_detail'),
+    ('Part 0',    'CORE',      'COVERAGE_CODES',   'get_policy_detail'),
+    ('Part 0',    'CORE',      'PAYMENTS',         'get_policy_detail'),
+    ('Part 0',    'CORE',      'CLAIMS',           'get_policy_detail'),
+    ('Part 0',    'CORE',      'CLAIM_DOCUMENTS',  'get_policy_detail'),
+    ('Part 0',    'SHARED',    'YAKKAN_DOCUMENTS', 'get_yakkan_versions'),
+    ('Part 2-C',  'CORE',      'CLAIM_DOC_CHECKS', 'get_policy_detail'),
+    ('Part 3-2b', 'KNOWLEDGE', 'YAKKAN_CHANGES',   'get_yakkan_versions'),
+    ('Part 3-3b', 'KNOWLEDGE', 'YAKKAN_SEARCH',    'yakkan_search'),
+    ('Part 4-1b', 'CORE',      'POLICY_YAKKAN',    'get_policy_detail')
+), found AS (
+  SELECT table_schema AS object_schema, table_name AS object_name, row_count
+  FROM tm_handson.information_schema.tables
+  UNION ALL
+  SELECT service_schema, service_name, NULL
+  FROM tm_handson.information_schema.cortex_search_services
+)
+SELECT e.made_in, e.object_schema || '.' || e.object_name AS object_name, e.used_by,
+       IFF(f.object_name IS NULL, '未作成', 'OK') AS status, f.row_count
+FROM expected e
+LEFT JOIN found f ON f.object_schema = e.object_schema AND f.object_name = e.object_name
+ORDER BY e.made_in, object_name;
+""")
+    nb.md("5-1 の確認ポイント", """
+**期待結果**:
+
+- 5-1a：4行。代理店は AG001（安心保険サービス）、契約者は安心 太郎さん（3契約）と東京 花子さん（1契約）。別の代理店（AG002）の契約 `A1D-261125-0001` は出ない（5-3b で、この契約を照会して断られることを確かめる）
+- 5-1b：11行すべて `OK`。ROW_COUNT は POLICIES 5（担当外の1件を含む）、POLICY_COVERAGES 28、COVERAGE_CODES 12、PAYMENTS 4、CLAIMS 3、CLAIM_DOCUMENTS 2、YAKKAN_DOCUMENTS 4、POLICY_YAKKAN 4。CLAIM_DOC_CHECKS と YAKKAN_CHANGES は AI 関数の結果から作るため、行数が実行によって変わることがある。YAKKAN_SEARCH は検索サービスなので ROW_COUNT は空
+""")
     nb.sql("5-2 振り分けプロシージャ（Snowflake Decision）", CONTEXT + route_sql)
     nb.sql("5-2b 振り分けを試す", CONTEXT + """
 CALL tm_handson.app.route_inquiry('今、駐車場で事故を起こしてしまいました。相手の方がけがをしています。');
@@ -2769,6 +2825,24 @@ from IPython.display import Image, display
 display(Image(filename="../data/images/accident_report_form_scan.jpg", width=480))
 display(Image(filename="../data/images/repair_estimate_scan.jpg", width=480))
 """)
+    nb.md("7-0b の説明", """
+### 7-0b 事故の受付と契約のデータを見る
+
+資料と突き合わせる相手は、Part 0 で作った事故の受付（`CORE.CLAIMS`）と契約（`CORE.POLICIES`）です。7-4 では、資料に書かれた登録番号を契約の借用自動車の登録番号と、資料に書かれた事故の日時を事故の受付と比べます。
+""")
+    nb.sql("7-0b 事故の受付と契約を見る", CONTEXT + """
+-- 11月3日の事故（CL-2611-0001）と、その契約・契約者
+SELECT c.claim_id, c.accident_ts, c.accident_type, c.description, c.claim_status,
+       p.policy_no, p.product_name, p.coverage_start_ts, p.coverage_end_ts,
+       p.borrowed_vehicle_no, cu.name_kanji AS policyholder
+FROM tm_handson.core.claims c
+JOIN tm_handson.core.policies p ON p.policy_no = c.policy_no
+JOIN tm_handson.core.customers cu ON cu.customer_id = p.customer_id
+WHERE c.claim_id = 'CL-2611-0001';
+""")
+    nb.md("7-0b の確認ポイント", """
+**期待結果**: 1行。事故日時は 2026-11-03 15:20、事故の種類は被害事故、内容は「交差点付近を走行中、センターラインをはみ出した対向車と接触し、車両の**前部**を損傷」。契約は `A1D-261103-0001`（1日自動車保険、2026-11-03 10:00〜11-04 10:00）、借用自動車の登録番号は「（架空）品川000あ0002」、契約者は安心 太郎さん。
+""")
     nb.md("7-1 の説明", """
 ## 7-1 届いた資料を登録する
 資料のファイルはステージ `@tm_handson.shared.docs` にあります（Part 0 で置いた）。事故の書類テーブル `CORE.CLAIM_DOCUMENTS` に「どの事故の、何の書類か」を登録します（Part 2-1 と同じメタデータの持ち方）。実運用では、メールの受信や書類のスキャンをきっかけに自動で登録する仕組みにします。
@@ -3322,7 +3396,27 @@ def part8() -> None:
     nb.md("8-1 の説明", """
 ## 8-1 データと集計のルールを見る
 
-`SALES.CONTRACTS`（契約）と `SALES.CLAIMS`（事故）は、Part 0 で作った代理店 AG001・AG002 の架空の実績です。行アクセスポリシーで、**自分の代理店（AG001）の行だけ**が見えます。
+`SALES.CONTRACTS`（契約）と `SALES.CLAIMS`（事故）は、Part 0 で作った代理店 AG001・AG002 の架空の実績です。行アクセスポリシーで、**自分の代理店（AG001）の行だけ**が見えます。まず、2つの表の中身を見ます。
+""")
+    nb.sql("8-1 契約の表を見る", CONTEXT + """
+-- 1契約1行。契約番号の頭（A1D・OT・TST）ごとに、先頭の3行だけを表示する
+SELECT *
+FROM tm_handson.sales.contracts
+QUALIFY ROW_NUMBER() OVER (PARTITION BY SPLIT_PART(contract_no, '-', 1) ORDER BY contract_no) <= 3
+ORDER BY contract_no;
+""")
+    nb.sql("8-1 事故の表を見る", CONTEXT + """
+-- 1事故1行。自分の代理店（AG001）の事故を全部表示する
+SELECT cl.claim_no, cl.contract_no, c.product_name, cl.accident_date, cl.claim_status, cl.paid_yen
+FROM tm_handson.sales.claims cl
+JOIN tm_handson.sales.contracts c ON c.contract_no = cl.contract_no
+ORDER BY cl.claim_no;
+""")
+    nb.md("8-1 の表の確認ポイント", """
+**期待結果**:
+
+- 契約の表：9行。保険料（`premium_yen`）と解約返戻金（`refund_yen`）を持つ。`OT-00004` は解約で、保険料 9,000円のうち 4,500円を返している。`TST-` で始まる番号は、システムの動作確認で作った契約
+- 事故の表：18行（うち海外旅行保険 4行）。状態（`claim_status`）は対応中・支払済・取下げの3つで、支払った保険金（`paid_yen`）があるのは支払済だけ。`CLS-T001`・`CLS-T002` はテスト契約の事故
 """)
     nb.sql("8-1 自分に見える契約を数える", CONTEXT + """
 -- 行アクセスポリシーで、自分の代理店（AG001）の行だけが見える（AG002 の20件は数に入らない）
