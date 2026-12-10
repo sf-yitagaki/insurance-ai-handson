@@ -1,0 +1,50 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush center, inner sep=5pt, fill=white, text width=#1, font=\small},
+  box/.default=7.2cm,
+  proc/.style={draw, line width=1.6pt, align=flush center, inner sep=5pt, fill=white, text width=#1, font=\small},
+  proc/.default=7.2cm,
+  tbl/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush center, fill=white, text width=#1, font=\small, inner sep=5pt},
+  tbl/.default=6.4cm,
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  lane/.style={font=\normalsize\bfseries, align=flush center}
+]
+% ---- 凡例 ----
+\node[proc=2.6cm, anchor=west] at (-8.5,1.3) {AI・SQL の処理};
+\node[tbl=2.6cm, anchor=west] at (-5.4,1.3) {テーブル（二重線）};
+\node[box=2.6cm, anchor=west] at (-2.3,1.3) {ファイル};
+
+% ---- 2-A 請求書 ----
+\node[lane] at (-4.3,0) {2-A　請求書（海外旅行保険）\\{\small\mdseries CL-2605-0001・全員が行う}};
+\node[box] (a1) at (-4.3,-1.25) {overseas\_claim\_scan.pdf（1面1ページのスキャン）};
+\node[proc] (a2) at (-4.3,-2.55) {2-2b　AI\_EXTRACT：12項目と項目ごとのスコア};
+\node[tbl] (a3) at (-4.3,-3.95) {CORE.CLAIM\_FORM\_EXTRACT};
+\node[proc] (a4) at (-4.3,-5.35) {2-4　SQL：日付が契約の保険期間に入るか比べる\\（CORE.POLICIES と結合）};
+\node[tbl] (a5) at (-4.3,-6.85) {CORE.CLAIM\_FORM\_CHECKS（4行）};
+\foreach \a/\b in {a1/a2, a2/a3, a3/a4, a4/a5} { \draw[arr] (\a) -- (\b); }
+
+% ---- 2-B 事故写真 ----
+\node[lane] at (4.3,0) {2-B　事故写真（1日自動車保険）\\{\small\mdseries CL-2611-0001・時間が押したら省略}};
+\node[box] (b1) at (4.3,-1.25) {accident\_photo.jpg};
+\node[proc=3.3cm] (b2) at (2.35,-2.55) {2-5　AI\_COMPLETE：\\写真を文章にする};
+\node[proc=3.3cm] (b3) at (6.25,-2.55) {2-6　AI\_EXTRACT：\\日時表示を取り出す};
+\node[tbl=3.3cm, font=\footnotesize] (b4) at (2.35,-3.95) {CLAIM\_PHOTO\_FINDINGS};
+\node[tbl=3.3cm, font=\footnotesize] (b5) at (6.25,-3.95) {CLAIM\_PHOTO\_STAMPS};
+\node[proc] (b6) at (4.3,-5.35) {2-7　SQL：日時表示と事故日を比べる\\Snowflake Decision：損傷の整合・写真の使いやすさ};
+\node[tbl] (b7) at (4.3,-6.85) {CORE.CLAIM\_PHOTO\_CHECKS（3行）};
+\draw[arr] (b1.south -| b2) -- (b2);
+\draw[arr] (b1.south -| b3) -- (b3);
+\draw[arr] (b2) -- (b4);
+\draw[arr] (b3) -- (b5);
+\draw[arr] (b4.south) -- (b4.south |- b6.north);
+\draw[arr] (b5.south) -- (b5.south |- b6.north);
+\draw[arr] (b6) -- (b7);
+
+% ---- 2-C まとめ ----
+\node[proc=15.8cm] (c1) at (0,-8.4) {2-C　UNION ALL で1つの表にまとめる\\{\footnotesize 2-B を省略したときは、写真の確認結果の見本（data/prebuilt）を読み込んで使う}};
+\draw[arr] (a5) -- (a5 |- c1.north);
+\draw[arr] (b7) -- (b7 |- c1.north);
+\node[tbl=12.0cm] (c2) at (0,-9.85) {CORE.CLAIM\_DOC\_CHECKS（7行。要確認は needs\_review が TRUE）};
+\draw[arr] (c1) -- (c2);
+\node[box=15.8cm] (c3) at (0,-11.25) {Part 5：get\_policy\_detail が document\_checks として代理店への回答に渡す};
+\draw[arr] (c2) -- (c3);
+\end{tikzpicture}

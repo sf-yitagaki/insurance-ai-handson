@@ -1,0 +1,44 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  proc/.style={draw, line width=1.6pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1.5pt}
+]
+\node[box=4.6cm, anchor=north west] (in) at (-8.5,0)
+  {\textbf{入力（1つの引数）}\\[3pt]
+   p\_policy\_no：証券番号\\[3pt]
+   {\footnotesize お客様のフリガナや生年月日は使わない。値はバインド変数（:p\_policy\_no）で SQL に渡し、文字列に連結しない}};
+
+\node[proc=5.6cm, anchor=north west] (v) at (-2.9,0)
+  {\textbf{担当代理店の確認}\\[3pt]
+   ログインユーザー（CURRENT\_USER()）→ CORE.AGENCY\_USERS で代理店コード\\[2pt]
+   POLICIES の行アクセスポリシー（AGENCY\_ROW\_POLICY）が、その代理店の契約だけを見せる。証券番号の行を数える};
+\draw[arr] (in.east |- v) -- (v.west);
+
+\node[box=4.9cm, anchor=north west] (ng) at (3.6,0.45)
+  {\textbf{0 件（担当外 または 存在しない）}\\
+   authorized：false\\
+   message：担当代理店の契約として見つかりませんでした…\\
+   {\footnotesize 契約の中身も、契約があるかどうかも返さない}};
+\node[box=4.9cm, anchor=north west] (ok) at (3.6,-2.35)
+  {\textbf{1 件（担当契約）}\\
+   authorized：true と、その契約の照会結果（下）};
+\draw[arr] (v.east) ++(0,0.35) -| ($(ng.west)+(-0.35,0)$) -- (ng.west);
+\draw[arr] (v.east) ++(0,-0.35) |- (ok.west);
+
+\node[box=16.3cm, anchor=north west] (res) at (-8.5,-4.35)
+  {\textbf{照会結果の JSON}（WHERE policy\_no = :p\_policy\_no なので、この契約の行だけ）\\[3pt]
+   policy\_no・policyholder（契約者名）・agency\_name・product\_name・product\_code・destination・coverage\_start・coverage\_end\\
+   yakkan\_version\_id・yakkan\_title（Part 4 の POLICY\_YAKKAN）\\
+   coverages（補償は名称で。AC04 ではなく「法律相談費用補償特約」）\\
+   payments・claims・documents・document\_checks（Part 2 の CLAIM\_DOC\_CHECKS）\\[3pt]
+   {\footnotesize カスタムツールは1行1列の値を返す。結果は 32KB まで（公式ドキュメント）}};
+\draw[arr] (ok.south) -- (ok.south |- res.north);
+
+\node[box=7.9cm, anchor=north west] at (-8.5,-7.65)
+  {\textbf{5-3b}：A1D-261125-0001（代理店 AG002 の契約）\\
+   自分には見えないので authorized：false};
+\node[box=7.9cm, anchor=north west] at (0.1,-7.65)
+  {\textbf{5-3c}：A1D-261103-0001（自分の代理店 AG001）\\
+   authorized：true、policyholder：安心 太郎、yakkan\_version\_id：ICHI\_AUTO\_2610、document\_checks に写真の確認結果3件};
+\end{tikzpicture}

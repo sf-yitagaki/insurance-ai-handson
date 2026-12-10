@@ -1,0 +1,56 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  ag/.style={draw, line width=1.6pt, align=flush center, inner sep=6pt, fill=white, text width=4.8cm, minimum height=1.3cm, font=\small, anchor=north},
+  part/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush left, inner sep=5pt, fill=white, text width=4.8cm, font=\footnotesize, anchor=north},
+  res/.style={draw, line width=0.8pt, align=flush left, inner sep=5pt, fill=white, text width=4.8cm, font=\footnotesize, anchor=north},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1.5pt}
+]
+% ---- 質問 ----
+\node[box=16.3cm, align=flush center] (q) at (0,0)
+  {代理店の担当者の質問（同じ7問を3つのエージェントに聞く）\\
+   例：「ちょいのり保険の契約は何件？」「海外旅行保険の挙績は？」「1日自動車保険の事故は何件？」};
+
+\def\xa{-5.6} \def\xb{0} \def\xc{5.6}
+\foreach \x in {\xa,\xb,\xc} { \draw[arr] (\x,-0.62) -- (\x,-1.05); }
+
+% ---- エージェント ----
+\node[ag] (a1) at (\xa,-1.05) {\textbf{段階1}\\AGENCY\_SALES\_AGENT\_SV\\{\footnotesize 8-2（画面で作る）}};
+\node[ag] (a2) at (\xb,-1.05) {\textbf{段階2}\\AGENCY\_SALES\_AGENT\_BON\\{\footnotesize 8-5a}};
+\node[ag] (a3) at (\xc,-1.05) {\textbf{段階3}\\AGENCY\_SALES\_AGENT\_SENSE\\{\footnotesize 8-5b}};
+
+% ---- 持たせるもの ----
+\node[part] (p1) at (\xa,-2.85)
+  {\textbf{Semantic View}（8-2）\\SALES.AGENCY\_SALES\_SV\\表のつながり・列・基本の集計\\[2pt]
+   {\scriptsize ツール：cortex\_analyst\_text\_to\_sql}};
+\node[part] (p2) at (\xb,-2.85)
+  {段階1 ＋ \textbf{Business Ontology}（8-3）\\ドメイン agency\_sales\\ちょいのり保険・挙績・損害率の定義\\[2pt]
+   {\scriptsize ツール：snowscope\_search（用語の検索）}};
+\node[part] (p3) at (\xc,-2.85)
+  {段階2 ＋ \textbf{Cortex Sense}（8-4）\\SALES.AGENCY\_SALES\_CONTEXT\\表の規則・集計ルールの文書・クエリ履歴\\[2pt]
+   {\scriptsize ツール：cortex\_sense}};
+\foreach \i in {1,2,3} { \draw[line width=0.8pt] (a\i.south) -- (p\i.north); }
+
+% ---- 結果 ----
+\node[res] (r1) at (\xa,-5.0)
+  {\textbf{SQL の突き合わせ：1 / 7}\\[2pt]
+   ○ 保険料の合計 154,500円\\
+   × 挙績：数え方を3通り並べて決めない\\
+   × ちょいのり保険：65件（テスト契約を含む）};
+\node[res] (r2) at (\xb,-5.0)
+  {\textbf{SQL の突き合わせ：3 / 7}\\[2pt]
+   ○ 挙績 128,250円・損害率 62.4\%\\
+   × ちょいのり保険：65件のまま\\
+   × 1日自動車保険の事故：14件\\\hspace*{1em}（テスト契約・取下げを含む）};
+\node[res] (r3) at (\xc,-5.0)
+  {\textbf{SQL の突き合わせ：7 / 7}\\[2pt]
+   ○ ちょいのり保険 60件\\
+   ○ 1日自動車保険の事故 8件\\
+   ○ 11月始期の挙績 11,000円};
+\foreach \i in {1,2,3} { \draw[arr] (p\i.south) -- (r\i.north); }
+
+
+\node[box=16.3cm, anchor=north] at (0,-7.15)
+  {\textbf{1 → 2} で直るのは「言葉の意味」（ちょいのり保険＝1日自動車保険、挙績＝保険料 − 解約返戻金）。\textbf{2 → 3} で直るのは「現場の作法」（テスト契約 TST- を除く、取下げの事故は数えない）\\[3pt]
+   {\footnotesize 値は 2026-12-09 の検証（代理店 AG001。8-5f）。評価（8-5e）の点は実行ごとに揺れる。Business Ontology の検索への反映は最大6時間、Cortex Sense のビルドは数時間かかるため、比較は講師のデモで見る}};
+\end{tikzpicture}

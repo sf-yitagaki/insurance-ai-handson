@@ -1,0 +1,23 @@
+# Part 8 を SQL で実行する場合の評価の設定（段階3: Semantic View＋Business Ontology＋Cortex Sense）
+# 3つのエージェントを、同じデータセット AGENCY_SALES_EVAL_SQL・同じ指標で評価して比べる。
+# dataset ブロックを持たない。段階1（eval_p8_sv.yaml）が作ったデータセットを使う。
+# 画面（Snowsight の Evaluations タブ）で実行する場合、このファイルは使わない。
+
+evaluation:
+  agent_params:
+    agent_name: "TM_HANDSON.APP.AGENCY_SALES_AGENT_SENSE"
+    agent_type: "CORTEX AGENT"
+    agent_version: "VERSION$1"
+  run_params:
+    label: "p8_3_sense"
+    description: "Semantic View と Business Ontology と Cortex Sense"
+  source_metadata:
+    type: "dataset"
+    dataset_name: "AGENCY_SALES_EVAL_SQL"
+
+metrics:
+  # 正しい数値を答えたか（ground_truth_output に正解の値と、集計の条件を書いてある）
+  - name: "answer_correctness"
+    version: "v3"
+  - name: "logical_consistency"
+    version: "v3"

@@ -1,0 +1,55 @@
+\begin{tikzpicture}[
+  mb/.style={draw, line width=0.8pt, fill=white, font=\scriptsize, inner sep=2pt, minimum height=0.7cm, anchor=center},
+  mbon/.style={mb, fill=black, text=white, line width=1.2pt},
+  rowl/.style={font=\scriptsize\bfseries, anchor=east},
+  arr/.style={-{Stealth[length=5pt,width=4pt]}, line width=0.8pt}
+]
+% Part 3 の現在地（build_story.py が生成。直接編集しない）
+\node[rowl] at (-8.750,0.000) {入口};
+\node[rowl] at (-8.750,-1.150) {エージェント};
+\node[rowl] at (-8.750,-2.300) {ツール};
+\node[rowl] at (-8.750,-3.450) {部品};
+\node[rowl] at (-8.750,-4.600) {データ};
+\node[mb, minimum width=8.500cm] (e1) at (-4.350,0.000) {Snowflake CoWork・Agent Studio};
+\node[mb, minimum width=5.600cm] (e2) at (2.900,0.000) {外部 AI アプリ（AI Gateway・MCP Server）};
+\node[mb, minimum width=2.700cm] (e3) at (7.250,0.000) {社内の分析者};
+\node[mb, minimum width=14.300cm] (ag) at (-1.450,-1.150) {POLICY\_INQUIRY\_AGENT とスキル};
+\node[mb, minimum width=2.700cm] (ag2) at (7.250,-1.150) {社内分析用};
+\node[mb, minimum width=2.700cm] (t1) at (-7.250,-2.300) {route\_inquiry};
+\node[mb, minimum width=2.700cm] (t2) at (-4.350,-2.300) {get\_yakkan\_versions};
+\node[mb, minimum width=2.700cm] (t3) at (-1.450,-2.300) {yakkan\_search};
+\node[mb, minimum width=5.600cm] (t4) at (2.900,-2.300) {get\_policy\_detail};
+\node[mb, minimum width=2.700cm] (t6) at (7.250,-2.300) {policy\_service\_sv};
+\node[mb, minimum width=2.700cm] (a1) at (-7.250,-3.450) {区分の定義と閾値};
+\node[mbon, minimum width=2.700cm] (a2) at (-4.350,-3.450) {YAKKAN\_CHANGES};
+\node[mbon, minimum width=2.700cm] (a3) at (-1.450,-3.450) {YAKKAN\_SEARCH};
+\node[mb, minimum width=2.700cm] (a4) at (1.450,-3.450) {CLAIM\_DOC\_CHECKS};
+\node[mb, minimum width=2.700cm] (a5) at (4.350,-3.450) {POLICY\_YAKKAN};
+\node[mb, minimum width=2.700cm] (a6) at (7.250,-3.450) {POLICY\_SERVICE\_SV};
+\node[mb, minimum width=2.700cm] (d1) at (-7.250,-4.600) {問い合わせ};
+\node[mb, minimum width=8.500cm] (d2) at (-1.450,-4.600) {ステージのファイル（約款・請求書・写真）と抽出済みのページ};
+\node[mb, minimum width=5.600cm] (d3) at (5.800,-4.600) {契約データ・文書マスタ};
+\draw (ag.south) -- (-1.450,-1.725);
+\draw (-7.250,-1.725) -- (2.900,-1.725);
+\draw[arr] (-7.250,-1.725) -- (-7.250,0 |- t1.north);
+\draw[arr] (-4.350,-1.725) -- (-4.350,0 |- t2.north);
+\draw[arr] (-1.450,-1.725) -- (-1.450,0 |- t3.north);
+\draw[arr] (2.900,-1.725) -- (2.900,0 |- t4.north);
+\draw[arr] (-4.350,0 |- e1.south) -- (-4.350,0 |- ag.north);
+\draw[arr] (2.900,0 |- e2.south) -- (2.900,0 |- ag.north);
+\draw[arr] (7.250,0 |- e3.south) -- (7.250,0 |- ag2.north);
+\draw[arr] (7.250,0 |- ag2.south) -- (7.250,0 |- t6.north);
+\draw (-7.250,0 |- t1.south) -- (-7.250,0 |- a1.north);
+\draw (-4.350,0 |- t2.south) -- (-4.350,0 |- a2.north);
+\draw (-1.450,0 |- t3.south) -- (-1.450,0 |- a3.north);
+\draw (1.450,0 |- t4.south) -- (1.450,0 |- a4.north);
+\draw (4.350,0 |- t4.south) -- (4.350,0 |- a5.north);
+\draw (7.250,0 |- t6.south) -- (7.250,0 |- a6.north);
+\draw[arr] (-7.250,0 |- d1.north) -- (-7.250,0 |- a1.south);
+\draw[arr] (-4.350,0 |- d2.north) -- (-4.350,0 |- a2.south);
+\draw[arr] (-1.450,0 |- d2.north) -- (-1.450,0 |- a3.south);
+\draw[arr] (1.450,0 |- d2.north) -- (1.450,0 |- a4.south);
+\draw[arr] (4.350,0 |- d3.north) -- (4.350,0 |- a5.south);
+\draw[arr] (7.250,0 |- d3.north) -- (7.250,0 |- a6.south);
+\draw[arr] (3.250,0 |- d3.north) -- (3.250,-4.025) -- (2.400,-4.025) -- (2.400,0 |- a4.south);
+\end{tikzpicture}

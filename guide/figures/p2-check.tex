@@ -1,0 +1,37 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, font=\small},
+  role/.style={draw, line width=1.6pt, align=flush center, inner sep=5pt, fill=white, text width=4.9cm, minimum height=1.9cm, font=\small, anchor=north},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% ---- 役割の分担 ----
+\node[role] (r1) at (-5.75,0) {\textbf{取り出すのは AI}\\[3pt]AI\_EXTRACT が請求書の\\月日を '05-03' のような\\文字列で返す（2-2b）};
+\node[role] (r2) at (0,0) {\textbf{比べるのは SQL}\\[3pt]契約の始期の年を補い\\TRY\_TO\_DATE で日付にして\\BETWEEN で期間内か調べる};
+\node[role] (r3) at (5.75,0) {\textbf{決めるのは人}\\[3pt]needs\_review が TRUE の\\項目を担当者が確かめる\\（判定できない値も TRUE）};
+\draw[arr] (r1) -- (r2);
+\draw[arr] (r2) -- (r3);
+
+% ---- 時間軸（目盛りは等間隔ではない） ----
+\begin{scope}[shift={(0,-4.3)}]
+  \draw[arr] (-8.3,0) -- (8.3,0);
+  \node[font=\footnotesize, anchor=south west] at (-8.3,0.2) {2026年（目盛りは等間隔ではない）};
+  % 保険期間
+  \draw[line width=4pt] (-2.2,0) -- (2.2,0);
+  \node[font=\small, anchor=south] at (0,0.75) {保険期間 05-01〜05-09（CORE.POLICIES）};
+  \draw[line width=0.8pt] (-2.2,0.15) -- (-2.2,0.6);
+  \draw[line width=0.8pt] (2.2,0.15) -- (2.2,0.6);
+  \draw[line width=0.8pt] (-2.2,0.6) -- (2.2,0.6);
+  % 各日付
+  \foreach \x/\d/\t/\ok in {-6.2/03-10/航空機遅延/×, -1.1/05-03/事故日/○, 6.2/10-10/手荷物遅延/×} {
+    \fill[white] (\x,0) circle (5pt);
+    \draw[line width=1.2pt] (\x,0) circle (5pt);
+    \draw[line width=0.8pt] (\x,-0.2) -- (\x,-0.75);
+    \node[font=\small, align=flush center, anchor=north] at (\x,-0.75) {\textbf{\d}　\t\\期間内か：\ok};
+  }
+\end{scope}
+
+\node[box, text width=16.3cm, anchor=north west] at (-8.5,-6.6)
+  {\textbf{CORE.CLAIM\_FORM\_CHECKS の4行}（検証時）\\[3pt]
+   証券番号が契約に存在する（9876543210）：○　　事故日が保険期間内（05-03）：○\\
+   手荷物遅延の日付が保険期間内（10-10）：×　　航空機遅延の日付が保険期間内（03-10）：×\\[3pt]
+   AI は書いてあるとおりに読み取っている。合わない箇所を見つけたのは契約データとの突き合わせ};
+\end{tikzpicture}

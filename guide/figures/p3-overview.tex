@@ -1,0 +1,52 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush center, inner sep=5pt, fill=white, text width=#1, font=\small},
+  box/.default=4.9cm,
+  proc/.style={draw, line width=1.6pt, align=flush center, inner sep=5pt, fill=white, text width=#1, font=\small},
+  proc/.default=4.9cm,
+  tbl/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush center, fill=white, text width=#1, font=\small, inner sep=5pt},
+  tbl/.default=4.9cm,
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% ---- 元の PDF と全文 ----
+\node[box=16.0cm] (pdf) at (0,0) {約款 PDF 4冊（1日自動車保険・海外旅行保険 × 2版。612ページ）　ステージ @tm\_handson.shared.docs};
+\node[proc=10.4cm] (parse) at (-2.85,-1.35) {\textbf{3-1・3-1b}　AI\_PARSE\_DOCUMENT（LAYOUT モード・page\_split）\\{\footnotesize 時間が押したら、事前に取り出した結果（data/prebuilt）を読み込んで使う}};
+\node[tbl=10.4cm] (pages) at (-2.85,-2.9) {KNOWLEDGE.YAKKAN\_PAGES（ページごとに1行）\\{\footnotesize version\_id・product\_code・pdf\_page・printed\_page・content（Markdown）}};
+\draw[arr] (pdf.south -| parse) -- (parse);
+\draw[arr] (parse) -- (pages);
+
+% ---- 図のあるページだけ AGENTIC で読む ----
+\node[proc=4.4cm] (fig) at (5.2,-1.35) {\textbf{3-1d・3-1e}　AGENTIC モード\\{\footnotesize 図のあるページ（7ページ）だけを読み、種類で分ける}};
+\node[tbl=4.4cm] (fign) at (5.2,-2.9) {KNOWLEDGE.\\YAKKAN\_FIGURE\_NOTES\\{\footnotesize 図の説明（日本語）}};
+\draw[arr] (pdf.south -| fig) -- (fig);
+\draw[arr] (fig) -- (fign);
+\draw[arr] (fign.south) -- ++(0,-0.35) -| ($(0,-4.0)+(1.7,0)$);
+
+% ---- 3つの使い道（見出しは先頭の箱に入れ、矢印が見出しを横切らないようにする） ----
+\node[proc, anchor=north] (a1) at (-5.7,-4.0) {\textbf{3-2　改定箇所を見つける}\\旧版と新版の\\同じページを比べる（SQL）};
+\node[tbl]  (a2) at (-5.7,-6.1) {KNOWLEDGE.YAKKAN\_DIFF};
+\node[proc] (a3) at (-5.7,-7.35) {AI\_COMPLETE で違いを要約\\人が原本で確かめて確定};
+\node[tbl]  (a4) at (-5.7,-8.75) {KNOWLEDGE.YAKKAN\_CHANGES\\{\footnotesize confirmed 列}};
+\node[box]  (a5) at (-5.7,-10.1) {Part 5：get\_yakkan\_versions};
+
+\node[proc, anchor=north] (b1) at (0,-4.0) {\textbf{3-3・3-4　検索できるようにする}\\版・商品・ページを付けて\\本文と図をチャンクに分ける};
+\node[tbl]  (b2) at (0,-6.1) {KNOWLEDGE.YAKKAN\_CHUNKS\\{\footnotesize chunk\_type：text・figure}};
+\node[proc] (b3) at (0,-7.35) {CREATE CORTEX SEARCH SERVICE\\版と商品で絞れるようにする};
+\node[tbl]  (b4) at (0,-8.75) {KNOWLEDGE.YAKKAN\_SEARCH\\{\footnotesize Cortex Search サービス}};
+\node[box]  (b5) at (0,-10.1) {Part 5：yakkan\_search};
+
+\node[proc, anchor=north] (c1) at (5.7,-4.0) {\textbf{3-5　用語の定義を取り出す}\\AI\_EXTRACT で定義表を\\表のまま取り出す（PDF から直接）};
+\node[tbl]  (c2) at (5.7,-6.4) {KNOWLEDGE.\\GLOSSARY\_CANDIDATES\\{\footnotesize 6ページ分・53語\\省略時は抽出済みの結果を使う}};
+\node[box]  (c3) at (5.7,-10.1) {Part 4：Business Ontology の用語};
+
+\foreach \x in {a, b} {
+  \draw[arr] (\x1) -- (\x2);
+  \draw[arr] (\x2) -- (\x3);
+  \draw[arr] (\x3) -- (\x4);
+  \draw[arr] (\x4) -- (\x5);
+}
+\draw[arr] (pages.south -| a1) -- (a1);
+\draw[arr] (pages.south -| b1) -- (b1);
+\draw[arr] (pdf.south -| 7.85,0) -- (7.85,-4.0);
+\draw[arr] (c1) -- (c2);
+\draw[arr] (c2) -- (c3);
+\end{tikzpicture}

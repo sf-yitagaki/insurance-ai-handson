@@ -1,0 +1,41 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% 1年 = 3.6cm。x = (年 - 2024 + (月 - 1) / 12) * 3.6 - 7.2
+\node[box=16.3cm, anchor=north west] at (-8.5,4.4)
+  {\textbf{5-3d　get\_yakkan\_versions(p\_product\_code, p\_start\_date)}　契約がなくても、商品と始期日から版を決める\\[3pt]
+   返す値：applicable\_version\_id（適用される版）、versions（版の一覧と適用期間）、changes（確定した改定）\\
+   {\footnotesize 版の境目の日付は文書マスタ SHARED.YAKKAN\_DOCUMENTS だけに置き、スキルや指示には書かない}};
+
+\node[font=\small\bfseries, anchor=west] at (-8.5,1.95) {海外旅行保険（OVERSEAS\_TRAVEL）};
+\draw[line width=0.8pt] (-6.3,0.55) -- (-6.3,0.95);
+\draw[line width=0.8pt] (-6.3,0.75) -- (1.7,0.75);
+\draw[line width=0.8pt] (1.7,0.55) -- (1.7,0.95);
+\draw[line width=0.8pt] (1.9,0.55) -- (1.9,0.95);
+\draw[arr] (1.9,0.75) -- (8.3,0.75);
+\node[font=\small, anchor=south] at (-2.3,0.85) {OVERSEAS\_2404（2024-04-01〜2026-06-30）};
+\node[font=\small, anchor=south] at (5.1,0.85) {OVERSEAS\_2607（2026-07-01〜）};
+
+\draw[arr] (-7.2,0) -- (8.3,0);
+\foreach \y/\x in {2024/-7.2, 2025/-3.6, 2026/0, 2027/3.6} {
+  \draw[line width=0.8pt] (\x,0) -- (\x,-0.15);
+  \node[font=\footnotesize, anchor=north west] at (\x,-0.05) {{\y}年};
+}
+\draw[line width=0.8pt] (7.2,0) -- (7.2,-0.15);
+
+\fill (1.2,0) circle (3pt);
+\fill (5.7,0) circle (3pt);
+\draw[line width=0.8pt] (1.2,0) -- (1.2,-0.95);
+\draw[line width=0.8pt] (5.7,0) -- (5.7,-0.95);
+\node[box=4.0cm, anchor=north] at (1.2,-0.95)
+  {'2026-05-01'\\（5月のニューヨーク旅行）\\applicable\_version\_id：\\\textbf{OVERSEAS\_2404}};
+\node[box=4.0cm, anchor=north west] at (3.95,-0.95)
+  {'2027-08-01'\\（来年の旅行・契約なし）\\applicable\_version\_id：\\\textbf{OVERSEAS\_2607}};
+\node[box=4.4cm, anchor=north west] at (-8.5,-0.95)
+  {空文字 {'}{'}（始期日が分からない）\\applicable\_version\_id：\textbf{null}\\{\footnotesize OBJECT\_CONSTRUCT\_KEEP\_NULL でキーは残す。エージェントは全部の版を見て、版ごとに答える}};
+
+\node[box=16.3cm, anchor=north west] at (-8.5,-3.85)
+  {\textbf{changes に入るもの}：Part 3 で confirmed = TRUE にした改定だけ（海外旅行保険は p.47 の携行品の対象外の物、p.73〜74 の航空機遅延）\\[2pt]
+   {\footnotesize AI の要約で「改定あり」と出ても、人が原本で確かめていないページはエージェントに渡らない}};
+\end{tikzpicture}

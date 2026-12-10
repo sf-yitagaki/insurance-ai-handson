@@ -1,0 +1,40 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  proc/.style={draw, line width=1.6pt, align=flush center, inner sep=6pt, fill=white, text width=#1, font=\small},
+  tbl/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush left, fill=white, text width=#1, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  rec/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt, dashed}
+]
+\node[font=\small\bfseries, anchor=west] at (-8.5,0.6) {代理店の担当者の1発言（1ターン）の中で起きること。点線の矢印は記録先};
+
+% ---- 左：AI Gateway の記録 ----
+\node[tbl=3.9cm, anchor=north west, minimum height=6.3cm] (gw) at (-8.5,0)
+  {\textbf{AGENT\_TRACE\_TABLE}\\('SNOWFLAKE')\\[4pt]
+   AI Gateway の記録。1行がモデルの呼び出し1回（6-8）\\[4pt]
+   {\footnotesize trace\_id\\　traceparent ヘッダーから\\
+   gen\_ai.conversation.id\\　会話 ID のヘッダーから\\
+   gen\_ai.agent.name\\　baggage ヘッダーから}};
+
+% ---- 中央：呼び出しの順番 ----
+\node[proc=3.6cm, anchor=north] (m1) at (-1.6,0) {\textbf{モデルの呼び出し 1}\\AI Gateway 経由で\\claude-sonnet-4-6\\{\footnotesize ツールを選ぶ（tool\_call）}};
+\node[proc=3.0cm, anchor=north] (mc) at (2.75,-2.25) {\textbf{MCP の tools/call}\\Cortex Agent が動く\\{\footnotesize AI Gateway を通らない}};
+\node[proc=3.6cm, anchor=north] (m2) at (-1.6,-4.3) {\textbf{モデルの呼び出し 2}\\AI Gateway 経由で\\claude-sonnet-4-6\\{\footnotesize 返答を作る（stop）}};
+\draw[arr] (m1.east) -| (mc.north);
+\draw[arr] (mc.south) |- (m2.east);
+
+% ---- 右：エージェントの記録 ----
+\node[tbl=3.0cm, anchor=north east, minimum height=6.3cm] (ev) at (8.5,0)
+  {\textbf{GET\_AI\_\\OBSERVABILITY\_\\EVENTS}\\[4pt]
+   エージェント側の記録（6-8c）\\[4pt]
+   {\footnotesize CORTEX\_AGENT\_\\REQUEST\\
+   ToolCall-…\\
+   CortexSearch\\Service\_…}};
+
+\draw[rec] (m1.west) -- (m1.west -| gw.east);
+\draw[rec] (m2.west) -- (m2.west -| gw.east);
+\draw[rec] (mc.east) -- (mc.east -| ev.west);
+
+\node[box=16.3cm, anchor=north west] at (-8.5,-6.85)
+  {6-8b でターンごとにまとめると、ツールを使ったターンは model\_calls ＝ 2（finish\_reasons が tool\_call、stop の順）。ツールを使わない 6-7c は model\_calls ＝ 1\\[2pt]
+   {\footnotesize Snowsight の AI ゲートウェイの画面では、リクエスト数とトークン数がモデル別・ユーザー別に集計される。この Notebook の MCP 呼び出しは AI Gateway を通らないため、MCP \& Tools は「No usage」のまま}};
+\end{tikzpicture}

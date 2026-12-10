@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1件の照会に、契約データと約款の両方で答える：ハンズオンの物語と全体像</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Ubuntu+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./design-system/document.css">
+<script src="./design-system/math-copy.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => hljs.highlightAll());</script>
+</head>
+<body>
+<!-- このファイルは tools/build_story.py が guide/story-figures/story.html.tmpl から生成する。直接編集しない -->
+<div class="mb-page">
+
+<div class="mb-hero">
+
+<header class="mb-header">
+  <div>
+    <h1>1件の照会に、契約データと約款の両方で答える：ハンズオンの物語と全体像</h1>
+    <p class="mb-meta-line">東京海上 AI基盤ハンズオン（2026年12月15日）　対象：setup/00_setup.sql（Part 0）、notebooks/01_part1_route.ipynb〜08_part8_context.ipynb</p>
+  </div>
+</header>
+
+<p class="mb-lede">
+このハンズオンでは、損害保険会社の代理店向けチャットに届く、代理店の担当者からの照会に答えるエージェントと、事故担当者が使う事故報告書の仕組み、代理店の実績を集計するエージェントを、Part 0 の SQL ファイルと 8冊の Notebook で Snowflake の部品から組み立てます。
+本書は、Notebook を開く前に読む「物語と地図」です。
+なぜ作るのか、最後にどんな構成ができあがるのか、各 Notebook が全体のどこを担うのかを、照会窓口の1日の出来事に沿って説明します。
+</p>
+
+<nav class="mb-toc">
+  <ol>
+    <li><a href="#why">なぜこのハンズオンをするのか</a></li>
+    <li><a href="#cast">舞台と登場人物</a></li>
+    <li><a href="#architecture">完成するアーキテクチャの全体像</a></li>
+    <li><a href="#basics">Snowflake の基本と、画面でできること</a></li>
+    <li><a href="#map">Part 0 の SQL ファイル、8冊の Notebook と物語の対応</a></li>
+    <li><a href="#part0">Part 0 開店の準備</a></li>
+    <li><a href="#part1">Part 1 問い合わせを仕分ける</a></li>
+    <li><a href="#part2">Part 2 届いた書類を読む</a></li>
+    <li><a href="#part3">Part 3 約款を引けるようにする</a></li>
+    <li><a href="#part4">Part 4 データに意味を与える</a></li>
+    <li><a href="#part5">Part 5 代理店からの照会に答える</a></li>
+    <li><a href="#climax">山場：同じ質問でも、版で答えが変わる</a></li>
+    <li><a href="#part7">Part 7 事故報告書を作る</a></li>
+    <li><a href="#part8">Part 8 代理店の実績を集計するエージェントを育てる</a></li>
+    <li><a href="#part6">Part 6 その先へ：外部の AI アプリから使う</a></li>
+    <li><a href="#principles">全体を通した設計の考え方</a></li>
+    <li><a href="#notes">前提と限界</a></li>
+  </ol>
+</nav>
+
+<div class="mb-summary">
+  <ul>
+    <li>最後に作るのは、照会してきた代理店の担当契約であることを確かめてから契約を照会し、その契約に当たる版の約款を条文とページ付きで引用するエージェントです（Part 5）</li>
+    <li>Part 1〜4 は、そのエージェントが使う部品を1つずつ作ります。Part 5 の最後には、エージェントを評価で確かめ、指示を直して新しい版にします</li>
+    <li>Part 7 は、同じ部品を使って、手書きの書類・メール・写真から事故報告書を作り、社内向けのエージェントから PowerPoint にします。Part 8 は、代理店の実績を集計するエージェントに、Business Ontology（用語の意味）と Cortex Sense（現場の集計の作法）を足して、正答が増えることを比べます。Part 0 は準備、Part 6 は外部の AI アプリから使うオプションです</li>
+    <li>全体を通して、「AI には確からしさを付けて判定させ、振り分けは決まったルールで行い、決めきれないものは自動で答えずに、用件の確認や担当者へ回す」設計を繰り返し体験します</li>
+    <li>山場は、同じ質問でも契約の始期日によって、引用すべき条番号や、約款に書かれた補償の対象が変わる場面です（Part 5）</li>
+  </ul>
+</div>
+
+</div><!-- /.mb-hero -->
+
+<div class="mb-wrap">
+<main class="mb-main">
+
+<h2 id="why">なぜこのハンズオンをするのか</h2>
+
+<p>
+舞台は損害保険会社の、代理店向けの照会窓口です。
+代理店の担当者は、お客様から受けた相談をチャットで照会してきます。その窓口を AI エージェントに任せることを検討しています。
+</p>
+
+<p>
+窓口に届く照会の多くは、商品の一般的な説明だけでは答えきれません。
+たとえば代理店の担当者からの「安心様が11月3日の事故で行政書士さんに相談したいそうですが、費用は対象ですか？」に答えるには、次の手順が要ります。
+</p>
+
+<ol>
+  <li>その契約が、照会してきた代理店の担当する契約であることを確かめる</li>
+  <li>その契約（商品、保険期間の始まる日、セットされている補償）を照会する</li>
+  <li>その契約に適用される版の約款から、根拠になる条文を引く</li>
+  <li>保険金を支払えるかどうかの判断は、担当者に回す</li>
+</ol>
+
+<p>
+つまり1件の照会に答えるには、基幹システムから Snowflake に入っている<strong>契約データ</strong>と、約款・請求書・事故写真といった<strong>文書</strong>の両方が必要です。
+どちらか一方だけでは答えられません。
+このハンズオンでは、その両方を Snowflake の中に置き、照会に答える仕組みを Snowflake の部品だけで作ります。
+</p>
+
+<p>
+もう1つの主題は、窓口の仕事のうち AI に任せられない部分の扱いです。
+けが人がいる事故の連絡には、直ちに人が対応しなければなりません。
+担当外の代理店に、契約の中身を答えてはいけません（契約があるかどうかも答えません）。
+保険金を支払えるかどうかを、AI が断定してもいけません。
+ハンズオンの各 Part では、<em>AI に任せる部分と、決まったルールや人が決める部分の境目</em>を、SQL とエージェントの設計で1本ずつ引いていきます。
+</p>
+
+<h2 id="cast">舞台と登場人物</h2>
+
+<p>
+参加者の役割は、損害保険会社の DX 推進チームのメンバーです。
+照会してくるのは、代理店「安心保険サービス」（AG001）の担当者です。参加者は Part 0 で、自分のユーザーをこの代理店の担当者として登録します。別の代理店「みなと保険企画」（AG002）の契約は、自分には見えません。
+扱う商品は2つあります。
+<strong>1日自動車保険</strong>は、友人などから借りた車を運転するときに1日単位で入る保険です。
+もう1つは<strong>海外旅行保険</strong>です。
+</p>
+
+<p>
+安心保険サービスが担当するお客様は、安心 太郎さんと東京 花子さんの2人です。
+人物も代理店も架空で、契約・入金・事故のデータもすべて架空です。
+約款と請求書の記入例は、東京海上日動の公開資料を使います。
+2人に起きた出来事を、日付の順に並べます。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">日付</th><th>出来事</th><th>関わる Part</th></tr>
+  <tr><td class="mb-rowlabel">2026年5月1日〜9日</td><td>安心さんがニューヨークへ旅行する（海外旅行保険、証券番号 9876543210）。けがとカメラの破損があり、代理店経由で保険金請求書を送る</td><td>Part 2・5</td></tr>
+  <tr><td class="mb-rowlabel">2026年8月14日</td><td>安心さんが友人の車を借りるため、1日自動車保険に入る（A1D-260814-0001）</td><td>Part 5</td></tr>
+  <tr><td class="mb-rowlabel">2026年11月3日</td><td>安心さんが再び1日自動車保険に入る（A1D-261103-0001）。その日に対向車と接触し、代理店経由で事故写真を送る</td><td>Part 2・5</td></tr>
+  <tr><td class="mb-rowlabel">2026年11月4日〜6日</td><td>安心さんと修理工場からメールが届く。手書きの保険金請求書兼事故状況報告書と修理見積書も届く</td><td>Part 7</td></tr>
+  <tr><td class="mb-rowlabel">2026年11月20日</td><td>東京さんが1日自動車保険に入る（A1D-261120-0001）。11時30分に事故を起こす。コンビニ払いの入金は12時10分</td><td>Part 4・5</td></tr>
+  <tr><td class="mb-rowlabel">来年の夏</td><td>安心さんは来年も海外旅行を予定している。契約はまだなく、「来年の旅行でも同じですか？」と代理店に尋ねる</td><td>Part 5</td></tr>
+</table>
+
+<p>
+窓口には、代理店の担当者から性質の違う照会が14件届きます。
+その一部を挙げます。
+</p>
+
+<ul>
+  <li>「借りた車を運転中に事故に遭ったら、弁護士への相談費用は出るか、お客様に聞かれています。」（契約を特定せずに答えられる）</li>
+  <li>「安心様の11月3日の事故の写真を、こちらから送りました。届いていますか？」（担当契約であることを確かめてから答える）</li>
+  <li>「お客様が引っ越したので、住所を変更したいそうです。」（手続きの窓口へ案内する）</li>
+  <li>「お客様から、地震による損害は火災保険で補償されるかと聞かれました。」（このチャットの対象外の商品）</li>
+  <li>「お客様から今電話があり、駐車場で事故を起こして相手の方がけがをしているそうです。」（直ちに人が対応する）</li>
+</ul>
+
+<h2 id="architecture">完成するアーキテクチャの全体像</h2>
+
+<p>
+最後にできあがる構成を図1に示します。
+上から順に、入口、エージェント、ツール、部品、データの5段です。
+箱の上の小さな文字は、その箱を作る Part です。
+</p>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-architecture-->
+  </div>
+  <figcaption>図1 ハンズオンで作るものの全体像。上半分の下向きの矢印は、エージェントがツールを呼ぶ流れ。下半分の上向きの矢印は、各 Part がデータから部品を作る流れ。部品とツールを結ぶ線は「ツールがその部品を読む」ことを表す（主な関係だけを描いている）</figcaption>
+</figure>
+
+<p>
+図は、<strong>作るときは下から上へ、使うときは上から下へ</strong>と読みます。
+Part 0 でデータを置き、Part 1〜4 でそこから部品を作り、Part 5 で部品をツールにしてエージェントに持たせます。
+代理店の担当者の照会は、入口からエージェントに入り、ツールを通って部品に届きます。
+</p>
+
+<ul>
+  <li><strong>入口</strong>：参加者は、代理店の担当者が使う画面に見立てた Snowflake CoWork と、Snowsight の Agent Studio のプレビューから会話します（Part 5）。外部の AI アプリから使う形は Part 6 で試します。右端は社内の分析者の入口です（Part 4）</li>
+  <li><strong>エージェント</strong>：図1には、代理店からの照会に答えるエージェント（Part 5）と社内分析用のエージェント（Part 4）の2つを描いています。Cortex Agent は、振る舞いの指示（instructions）と、業務の手順を書いたスキル（SKILL.md）に従って、質問に応じてツールを選んで呼びます。エージェント自身はデータを直接読みません</li>
+  <li><strong>ツール</strong>：3つのプロシージャと1つの検索サービスです。プロシージャは所有者の権限（<code>EXECUTE AS OWNER</code>）で動き、SQL で決めた範囲だけを返します。たとえば <code>get_policy_detail</code> は、証券番号の契約が、ログインした代理店の担当契約のときだけ、その契約だけを返します。代理店の確認は、チャットの文章ではなく、ログインユーザー（<code>CURRENT_USER()</code>）と表の行アクセスポリシーで行います</li>
+  <li><strong>部品</strong>：Part 1〜4 で作る判定のルール、表、検索サービスです</li>
+  <li><strong>データ</strong>：Part 0 で読み込む架空の契約データと、約款・請求書・事故写真のファイルです</li>
+</ul>
+
+<p>
+右端の列は、社内の分析者が使う、もう1つのエージェント（Part 4 で作る社内分析用の <code>POLICY_ANALYTICS_AGENT</code>）です。
+このエージェントは Semantic View <code>POLICY_SERVICE_SV</code> をツールとして持ち、Semantic View の定義を読んで、日本語の質問から自分で SQL を作ります。
+代理店からの照会に答えるエージェントには、この Semantic View を持たせません。
+Semantic View は自由に SQL を作って集計できるため、照会に答えるエージェントに持たせると、照会してきた代理店の担当外の契約にも届く経路になってしまうからです（この演習では、表の行アクセスポリシーでも守っています）。
+このように「何をつながないか」も、設計の一部です。
+</p>
+
+<p>
+Part 7 では、図1の部品（約款の検索サービス、書類の確認結果、ステージのファイル、契約データ）を使って、社内の事故担当者向けの3つ目のエージェントを作ります。Part 8 では、代理店の実績（<code>SALES</code> スキーマの契約・事故）を集計するエージェントを3段階で作ります。どちらも図1には描かず、それぞれの章で流れを示します（図11・図12）。
+</p>
+
+<h2 id="basics">Snowflake の基本と、画面でできること</h2>
+
+<p>
+このハンズオンは、Snowflake を初めて使う方も対象にしています。
+Notebook を開く前に、よく出てくる言葉を押さえておきます。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">言葉</th><th>意味</th><th>このハンズオンでは</th></tr>
+  <tr><td class="mb-rowlabel">Snowsight</td><td>ブラウザで使う Snowflake の画面</td><td>Part 0 の SQL ファイルの実行、Notebook の実行、Agent Studio（エージェントの作成・プレビュー・評価）、CoWork への入口</td></tr>
+  <tr><td class="mb-rowlabel">ロール</td><td>権限のまとまり。ユーザーはロールを切り替えて操作する</td><td><code>ACCOUNTADMIN</code>（Part 6 では最小権限のロールも作る）</td></tr>
+  <tr><td class="mb-rowlabel">ウェアハウス</td><td>SQL を実行する計算資源。動いていた時間で課金され、止まっているあいだは費用がかからない</td><td><code>HANDSON_WH</code>（XSMALL、60秒使わなければ止まる）。AI 関数の費用は、処理したトークン数やページ数に応じて別にかかる</td></tr>
+  <tr><td class="mb-rowlabel">データベース・スキーマ</td><td>表やビューを入れる2段の入れ物</td><td><code>TM_HANDSON</code> と5つのスキーマ（<code>SHARED</code>・<code>CORE</code>・<code>KNOWLEDGE</code>・<code>APP</code>・<code>SALES</code>）</td></tr>
+  <tr><td class="mb-rowlabel">ステージ</td><td>ファイルの置き場所。PDF・画像・メールを置き、SQL から <code>TO_FILE</code> で指す</td><td><code>@tm_handson.shared.docs</code></td></tr>
+  <tr><td class="mb-rowlabel">Notebook</td><td>SQL と Python のセルを順に実行するノート。ワークスペースに置く</td><td>Part 1〜8 の8冊（Part 0 は Notebook ではなく、SQL ワークシートで SQL ファイルを1つ実行する）</td></tr>
+  <tr><td class="mb-rowlabel">Cortex AI 関数</td><td>SQL から呼ぶ AI。<code>AI_EXTRACT</code>・<code>AI_PARSE_DOCUMENT</code>・<code>AI_COMPLETE</code> など</td><td>Part 1〜3・7</td></tr>
+  <tr><td class="mb-rowlabel">Cortex Search・Cortex Agent・CoWork</td><td>意味の近さで引く検索サービス、ツールを呼んで答えるエージェント、業務ユーザーがエージェントと会話する画面</td><td>Part 3・5・7・8</td></tr>
+  <tr><td class="mb-rowlabel">行アクセスポリシー</td><td>ログインユーザーなどに応じて、表のどの行が見えるかを決める仕組み</td><td>代理店ごとに、担当契約の行だけを見せる（Part 0 で付ける。Part 4・5・8 で効く）</td></tr>
+  <tr><td class="mb-rowlabel">Business Ontology・Cortex Sense</td><td>業務用語の正式な定義を承認して管理する機能と、表・文書・クエリ履歴からエージェント用のコンテキストを作る機能（どちらも Private Preview）</td><td>Part 8</td></tr>
+</table>
+
+<h3>画面でできることと、設定で調整できること</h3>
+
+<p>
+このハンズオンでは、画面で作れるものは画面で作ります（エージェント、Business Ontology の用語、評価など）。画面に貼り付けるテキストはリポジトリの <code>data/gui/</code> に用意してあり、同じものを作る SQL も「（画面で作らない場合）」のセルとして残しています。
+AI 関数の処理や表の作成は、同じように再現できるよう SQL で進めます。
+画面は始めやすく、SQL（設定）は細かい調整と繰り返しに向きます。
+画面で試して決めたことを、SQL にして業務に組み込む、という使い分けができます。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">段階</th><th>画面（Snowsight）でできること</th><th>設定（SQL・仕様）で調整できること</th><th>このハンズオンでは</th></tr>
+  <tr><td class="mb-rowlabel">ファイルの取り込み</td><td>ステージにファイルをアップロードする</td><td>ディレクトリテーブル、暗号化の方式</td><td>Part 0 の SQL で、リポジトリのファイルを Git リポジトリのクローンからステージにコピーする（COPY FILES）</td></tr>
+  <tr><td class="mb-rowlabel">文書の読み取り</td><td>ドキュメント処理プレイグラウンド（AI » その他のツール）で、書類を選んで AI_EXTRACT の項目・表と AI_PARSE_DOCUMENT の結果を確かめ、「ワークスペースで開く」で SQL にする</td><td>項目と質問文、JSON スキーマ、スコア、ページの指定、LAYOUT・OCR・AGENTIC のモード</td><td>Part 2・3・7 は SQL。Part 2-2c で画面でも試す（任意）</td></tr>
+  <tr><td class="mb-rowlabel">検索</td><td>Cortex検索の画面（AI » 検索）で、表と列、絞り込みに使う列、更新の間隔を選んで作る。プレイグラウンドで検索を試す</td><td>チャンクの切り方と付ける情報、複数のデータの組み合わせ、埋め込みモデル</td><td>Part 3 は SQL で作り（チャンクに版とページを付け、図の説明も足すため）、3-3c で画面で確かめる</td></tr>
+  <tr><td class="mb-rowlabel">意味づけ</td><td>Cortexアナリストの画面（AI » アナリスト）から、ワークスペースで Semantic View を開いて見る・直す</td><td>表の関係、ディメンション・指標、同義語、回答の作法</td><td>Part 4・8 は SQL で作り、4-2a で画面で見る</td></tr>
+  <tr><td class="mb-rowlabel">エージェント</td><td>Agent Studio（AI » Agent Studio）で、ツール・手順・モデルを設定し、プレビューで会話する。公開すると新しい版になる</td><td>仕様（YAML）、スキル、カスタムツール（プロシージャ）、Semantic View の外の SQL の実行などの experimental の設定、版の管理</td><td>4-2c・5-5a・8-2b は画面で作る（SQL のセルもある）。4つのツールとスキルを持つ Part 5 のエージェントと、Part 7・8 の一部は SQL で作り、5-11 で画面から直して公開する</td></tr>
+  <tr><td class="mb-rowlabel">評価・観測</td><td>エージェントの「評価」タブで評価を実行し、実行どうしを比べる。「可観測性」タブで会話のトレースを見る</td><td>評価データセット、指標、評価の設定ファイル（YAML）と SQL での実行</td><td>Part 5-10〜5-12 と Part 8-5 は画面（SQL の代わりの手順もある）</td></tr>
+  <tr><td class="mb-rowlabel">用語の定義</td><td>ビジネスオントロジー（カタログ » ビジネスオントロジー）で、用語のノードを作り、下書きを確かめて承認する</td><td>計算式つきの用語（METRIC）、関係、ドメイン</td><td>8-3b は画面で作り、計算式つきの用語は SQL で下書きする</td></tr>
+  <tr><td class="mb-rowlabel">業務での利用</td><td>CoWork でエージェントと会話し、PDF・Word・PowerPoint・HTML の文書を作る</td><td>CoWork に追加するエージェント、エージェントのコード実行ツール</td><td>Part 5・7</td></tr>
+</table>
+
+<p>
+画面の場所や名前は、日本語の Snowsight で 2026-12-09 に確かめたものです。Snowsight の画面は更新されることがあるので、当日の画面と違うときは講師が案内します。
+</p>
+
+
+<h2 id="map">Part 0 の SQL ファイル、8冊の Notebook と物語の対応</h2>
+
+<p>
+Part 0 の SQL ファイルと8冊の Notebook は、照会窓口の1日の出来事に沿って並んでいます。最初に Part 0 の SQL ファイルを実行し、続けて Notebook を 01 から 05 まで、そのあと 07、最後に 08 を実行します。06 はオプションです。
+Part 1〜8 の Notebook は、最後のセルでその Part の成果物を示して終わります。成果物の多くは、Part 5 でエージェントのツールになります。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">ファイル</th><th>物語の場面</th><th>作るものと、Part 5 での出番</th></tr>
+  <tr><td class="mb-rowlabel"><code>setup/00_setup.sql</code>（SQL）<br>5分</td><td>窓口を開ける前に材料をそろえる</td><td>データベース、ステージ、架空データ、ステージに置いた約款・書類のファイル</td></tr>
+  <tr><td class="mb-rowlabel"><code>01_part1_route</code><br>15分</td><td>朝、性質の違う問い合わせが届き始める</td><td>区分・緊急度の判定と振り分けのルール。<code>route_inquiry</code> になる</td></tr>
+  <tr><td class="mb-rowlabel"><code>02_part2_documents</code><br>25分</td><td>代理店経由で、安心さんの請求書と事故写真が届く</td><td>書類の確認結果 <code>CLAIM_DOC_CHECKS</code>。<code>get_policy_detail</code> が返す</td></tr>
+  <tr><td class="mb-rowlabel"><code>03_part3_yakkan</code><br>25分</td><td>「法律相談の費用は？」「スマホが壊れたら？」に約款で答えたい</td><td>改定箇所と約款の検索サービス。<code>get_yakkan_versions</code> と <code>yakkan_search</code> になる</td></tr>
+  <tr><td class="mb-rowlabel"><code>04_part4_semantic</code><br>12分</td><td>「補償は AC04 です」では代理店にもお客様にも伝わらない</td><td>契約に当たる約款の版の表、Semantic View、社内分析用のエージェント。<code>get_policy_detail</code> が版を返す</td></tr>
+  <tr><td class="mb-rowlabel"><code>05_part5_agent</code><br>35分</td><td>部品を組み合わせて、代理店からの照会に答える</td><td>ツール、スキル、エージェント、評価データセットと評価の結果</td></tr>
+  <tr><td class="mb-rowlabel"><code>07_part7_accident_report</code><br>20分</td><td>事故担当者が、届いた資料から事故報告書を書く</td><td>資料の抽出結果と確認結果、事故報告書、社内向けのエージェント（Part 5 のツールではなく、別のエージェントになる）</td></tr>
+  <tr><td class="mb-rowlabel"><code>08_part8_context</code><br>16分</td><td>代理店の担当者が「ちょいのり保険の契約は何件？」と実績を聞いてくる</td><td>代理店の実績の Semantic View、Business Ontology の用語、Cortex Sense のコンテキスト、3段階のエージェント（Part 5 とは別のエージェント）</td></tr>
+  <tr><td class="mb-rowlabel"><code>06_option_gateway_mcp</code><br>オプション・25分</td><td>社外の AI アプリからも使いたい</td><td>MCP Server、AI Gateway 経由の呼び出しとトレース</td></tr>
+</table>
+
+<p>
+以降の章では、Part ごとに「場面」「なぜ必要か」「この Notebook でやること」（Part 0 は「この Part でやること」）「ここで気づいてほしいこと」を順に説明します。
+各章の冒頭の図は、図1を縮めた地図で、その Part が担う箱を黒く塗っています。
+</p>
+
+<h2 id="part0">Part 0 開店の準備（setup/00_setup.sql・5分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>窓口を開ける前に、照会に答えるための材料をそろえます。基幹システムから届いた契約・入金・事故のデータ、代理店と担当者、代理店の実績のデータ、約款 PDF 4冊、代理店経由で届いた請求書・事故写真・事故の書類とメールを、1つのデータベースに置きます。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>ウェアハウス <code>HANDSON_WH</code> と、データベース <code>TM_HANDSON</code>（<code>SHARED</code>・<code>CORE</code>・<code>KNOWLEDGE</code>・<code>APP</code>・<code>SALES</code> の5スキーマ）を作ります。自分のユーザーを代理店 AG001 の担当者として登録し、契約の表に代理店ごとの行アクセスポリシーを付けます。以降のすべての Part が、ここから始まります。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p0-->
+  </div>
+  <figcaption>図2 Part 0 が担う場所（黒い箱）</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+表とファイルを同じデータベースに置くと、以降の Part では、契約の表もステージ上の PDF や写真も、同じ SQL から扱えます。
+AI 関数にファイルを渡すときは、<code>TO_FILE('@tm_handson.shared.docs', relative_path)</code> のようにステージ上の場所で指定します。
+</p>
+
+<h3>この Part でやること</h3>
+
+<p>Notebook は使わず、SQL ファイル <code>setup/00_setup.sql</code> を SQL ワークシートに貼り付けて、上から順にすべて実行します（1〜2分）。環境の準備だけを行い、AI 関数は呼びません。ファイルの中は次の順に並んでいます。</p>
+
+<ol>
+  <li>ウェアハウス・データベース・スキーマを作る</li>
+  <li>Git 連携の API 統合と、リポジトリのクローンを作る（API 統合は、Part 1 以降の Notebook を開くワークスペースでも使う）</li>
+  <li>ステージとファイル形式を作る</li>
+  <li>約款の文書マスタと、架空の契約データ（代理店・担当者、行アクセスポリシー、代理店の実績を含む）を作る</li>
+  <li>リポジトリの <code>data/</code> のファイル（約款・請求書・事故写真、スキル、評価の設定、代わりの結果）をステージにコピーし、件数を確かめる（契約4件、問い合わせ14件、文書マスタ4行、ファイル12件、スキル4ファイル、代わりの結果6ファイル、評価の設定2ファイル）</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<p>
+約款の全文の抽出（AI_PARSE_DOCUMENT、4冊で612ページ）や図の読み取り（AGENTIC モード、7ページ）は、Part 0 では行わず、Part 3 で自分で実行します。
+どちらも処理ページ数で課金され、時間もかかります。
+時間が押したときや Preview の AGENTIC モードが使えないときに備えて、事前に取り出した結果のファイルだけをステージ <code>@tm_handson.shared.prebuilt</code> に置いておき、省略したときにその Part の中で表に読み込みます。
+抽出の結果を表として持っておけば、以降の Part では AI 関数を呼び直さずに何度でも使えます。
+</p>
+
+<h2 id="part1">Part 1 問い合わせを仕分ける（01_part1_route.ipynb・15分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>朝、代理店向けのチャットに、代理店の担当者から照会が届き始めます。約款の説明で答えられる質問、担当契約を照会して答える質問、住所変更の依頼、他の商品の質問、そして「相手の方がけがをしているそうです」という連絡が混ざっています。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>区分の定義（criteria）と閾値、判定結果の表 <code>CORE.INQUIRY_DECISIONS</code> です。criteria と閾値は、Part 5 で振り分けツール <code>route_inquiry</code> にそのまま入れます（<code>route_inquiry</code> は新しい問い合わせごとに判定し直します）。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p1-->
+  </div>
+  <figcaption>図3 Part 1 が担う場所（黒い箱）。ここで決めたルールを、Part 5 で <code>route_inquiry</code> に入れる</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+エージェントが、すべての問い合わせに同じように答えてはいけません。
+けが人がいる事故の連絡に、チャットで約款を説明していては遅すぎます。
+手続きの依頼は、チャットでは受け付けません。
+そこで最初に、「誰が、どう対応するか」を決める仕分けが要ります。
+</p>
+
+<p>
+仕分けを LLM の判断に任せきりにすると、なぜそう振り分けたのかを説明しにくく、基準も調整できません。
+<strong>Snowflake Decision</strong> は、<code>AI_COMPLETE(model =&gt; 'snowflake-decision', ...)</code> で呼ぶ判定の機能で、選択肢ごとの確率と、確率がどれだけ1つに偏っているかを表す <strong>confidence</strong> を返します。
+確率が返るので、振り分けのルールを SQL の CASE 式として書き、閾値を業務で決められます。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>問い合わせを5つの区分（一般照会、個別契約照会、手続き依頼、対象外、用件不明）に分ける。区分の定義（criteria）を具体的に書くのがこつ</li>
+  <li>区分・緊急度・個人情報の有無を1回の呼び出しで判定し、結果を <code>CORE.INQUIRY_DECISIONS</code> に保存する</li>
+  <li>保存した結果に閾値を当てて振り分ける。緊急度が 1.5 以上なら直ちに有人対応、エージェントが答える区分（一般照会と個別契約照会）の確率の合計が 0.6 未満なら用件を確認する</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>confidence は「選んだ区分の確率」ではありません。「confidence が低いものは人に回す」とすると、一般照会か個別契約照会かで迷っているだけの問い合わせまで止まります。どちらもエージェントが答える区分なので、2つの確率の合計で判断します</li>
+  <li>「どれにも当てはまらない」選択肢（対象外・用件不明）を用意しないと、確率はどこかの区分に流れ込みます</li>
+  <li>AI 関数が処理できず値が NULL になったときは、自動回答に回さず、用件の確認（<code>clarify</code>）に倒します。直ちに人が対応するのは、緊急度が高いとき（<code>human_urgent</code>）です</li>
+  <li>1.5 と 0.6 は業務で決める値で、AI に任せません。演習では、閾値を変えると有人対応に回る件数がどう変わるかを話し合います</li>
+</ul>
+
+<p>
+詳しい図解は <a href="./20261125-part1-route-guide.html">Part 1 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part2">Part 2 届いた書類を読む（02_part2_documents.ipynb・25分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>代理店（安心保険サービス）経由で、安心さんの2つの書類が届きます。5月のニューヨーク旅行でけがをした件の海外旅行保険金請求書（PDF）と、11月3日の事故の写真です。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>書類の確認結果 <code>CORE.CLAIM_DOC_CHECKS</code> です。Part 5 で <code>get_policy_detail</code> が、照会してきた代理店の担当契約について <code>document_checks</code> として返し、エージェントが「書類は届いていますか？不備はありますか？」に答えます。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p2-->
+  </div>
+  <figcaption>図4 Part 2 が担う場所（黒い箱）</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+届いた書類を人が1枚ずつ契約と見比べていては、時間がかかります。
+かといって、「この請求は支払えるか」を AI に決めさせるわけにはいきません。
+そこで、書類から値を取り出すところまでを AI に任せ、契約データとの比較は SQL で行い、合わない箇所だけを人の確認に回します。
+Part 2 の合言葉は、<strong>取り出すのは AI、比べるのは SQL、決めるのは人</strong>です。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>請求書（2-A）：AI_EXTRACT で、氏名・証券番号・日付などの項目と、携行品・交通費の表を取り出す。<code>scores =&gt; TRUE</code> で、取り出した値の確からしさ（スコア）も受け取る</li>
+  <li>元の PDF（4面を1ページに縮小したもの）と、1面1ページのスキャンで、同じ項目のスコアを比べる</li>
+  <li>取り出した日付が、契約の保険期間に入っているかを SQL で確かめる</li>
+  <li>事故写真（2-B・省略可）：AI_COMPLETE に画像を渡して損傷の様子を文章にし、AI_EXTRACT で写真に焼き込まれた日時を取り出す。日時は SQL で事故日と比べ、損傷と申告の整合は Snowflake Decision で判定する</li>
+  <li>2-C：請求書と写真の結果を、1つの確認結果 <code>CLAIM_DOC_CHECKS</code> にまとめる</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>スコアの低い項目は、人が確認すべき項目の目印になります。元の PDF では事故日や保険期間の値が記入例と違い、スコアも低く出ました。1面1ページのスキャンでは、12項目すべてが記入例どおりになり、スコアも上がりました</li>
+  <li>請求書の手荷物遅延と航空機遅延の日付が保険期間の外だと分かったのは、AI ではなく、契約データとの SQL の突き合わせです。AI は書いてあるとおりに読み取っています</li>
+  <li>写真の損傷は「申告と矛盾しない」と判定されても、5件の日時表示のうち3件が事故日と合わないため、要確認になります。AI の判定と決まったルールの両方で見る理由がここにあります</li>
+</ul>
+
+<p>
+同じ読み取りは、Snowsight のドキュメント処理プレイグラウンドで画面からも試せます（2-2c・任意）。
+詳しい図解は <a href="./20261125-part2-documents-guide.html">Part 2 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part3">Part 3 約款を引けるようにする（03_part3_yakkan.ipynb・25分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>代理店の担当者から届く「行政書士さんに相談した費用は出ますか？」「スマートフォンが壊れていたら？」に答えるには、約款を引く必要があります。約款は2商品×2版の4冊です。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>版の改定箇所 <code>KNOWLEDGE.YAKKAN_CHANGES</code> と、商品と版で絞れる検索サービス <code>KNOWLEDGE.YAKKAN_SEARCH</code> です。Part 5 の <code>get_yakkan_versions</code> と <code>yakkan_search</code> になります。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p3-->
+  </div>
+  <figcaption>図5 Part 3 が担う場所（黒い箱）</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+約款は改定されるたびに新しい版になり、どの版が適用されるかは、保険期間の始まる日（<strong>始期日</strong>）で決まります。
+版が違えば、同じ質問でも引くべき条文が変わります。
+4冊をまとめて検索すると、別の版の条文が混ざった答えになってしまいます。
+そのため、版の間で何が変わったかを知り、商品と版で絞って検索できるようにしておく必要があります。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">版 ID</th><th>約款</th><th>適用</th></tr>
+  <tr><td class="mb-rowlabel"><code>ICHI_AUTO_2601</code></td><td>1日自動車保険 約款集</td><td>始期日が2026年1月1日〜9月30日</td></tr>
+  <tr><td class="mb-rowlabel"><code>ICHI_AUTO_2610</code></td><td>1日自動車保険 約款集</td><td>始期日が2026年10月1日以降</td></tr>
+  <tr><td class="mb-rowlabel"><code>OVERSEAS_2404</code></td><td>海外旅行保険普通保険約款および特約</td><td>始期日が2024年4月1日〜2026年6月30日</td></tr>
+  <tr><td class="mb-rowlabel"><code>OVERSEAS_2607</code></td><td>海外旅行保険普通保険約款および特約</td><td>始期日が2026年7月1日以降</td></tr>
+</table>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>AI_PARSE_DOCUMENT の LAYOUT モードで約款4冊を取り出し、1ページ1行の表（本文は Markdown）にする</li>
+  <li>本文に図の参照しか残らないページ（7ページ）だけを AGENTIC モードで読み直す。図を種類（<code>image_type</code>）で分け、中身のある図（関節の説明図）だけを日本語の「図の説明」にする</li>
+  <li>同じ商品の旧版と新版の同じページどうしを比べ、差分を改定の候補にする。候補を AI_COMPLETE で要約し、人が原本で確かめたページだけを確定（<code>confirmed = TRUE</code>）にする</li>
+  <li>本文と図の説明をチャンクに分け、版・商品・ページの情報を付けて、Cortex Search の検索サービスを作る</li>
+  <li>同じ質問を版を変えて検索し、引かれる条番号が変わることを確かめる。図を入れる前と後で、検索結果が変わることも確かめる</li>
+  <li>用語の定義の表を AI_EXTRACT で取り出す（Part 4 のオプションで使う。省略可）</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>1日自動車保険では差分が20数ページ出ましたが、表紙を除いた本当の改定は、p.61 と p.70 の行政書士法の条番号だけでした。残りは、AI が文字を読み取るときのゆらぎです。差分はあくまで改定の「候補」で、最後は原本で確かめます</li>
+  <li>海外旅行保険の約款は、後遺障害の等級表で「上肢の3大関節」と書きますが、どの関節かは本文になく、「関節等の説明図」にしかありません。LAYOUT では図の中身が消えるため、図のあるページだけ AGENTIC で読み、図の説明も検索できるようにします。図の説明は AI が読み取ったものなので、原本の図で確かめる前提で使います</li>
+  <li>契約に合う条文を引くには、検索の前に商品と版を決める必要があります。Part 5 でプロシージャが契約の商品と版を返すのは、このためです</li>
+  <li>「書いていないこと」も答えになります。2404版でスマートフォンが対象外の物に挙がっていないことは、検索結果に「ない」ことでしか分かりません。エージェントには断定させず、担当者に回す条件をスキルに書きます（Part 5）</li>
+</ul>
+
+<p>
+検索サービスは、Snowsight の Cortex検索の画面（AI » 検索）からも作れます。チャンクに版とページを付け、図の説明も足すため、このハンズオンでは SQL で作り、3-3c で画面の詳細とプレイグラウンドで確かめます。
+詳しい図解は <a href="./20261125-part3-yakkan-guide.html">Part 3 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part4">Part 4 データに意味を与える（04_part4_semantic.ipynb・12分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>契約データでは、補償が <code>AC04</code> のようなコードでしか入っていません。エージェントが代理店に「補償は AC04 です」と答えても、代理店にもお客様にも伝わりません。どの契約にどの版の約款が当たるのかも、まだどこにも書かれていません。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>契約に当たる約款の版の表 <code>CORE.POLICY_YAKKAN</code>、Semantic View <code>CORE.POLICY_SERVICE_SV</code>、それをツールに持つ社内分析用のエージェント <code>CORE.POLICY_ANALYTICS_AGENT</code> です。Part 5 の <code>get_policy_detail</code> が、版の表から契約の版を返します。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p4-->
+  </div>
+  <figcaption>図6 Part 4 が担う場所（黒い箱）。Semantic View は社内分析用のエージェントだけが使い、代理店の照会に答えるエージェントにはつながない</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+データの意味を1か所に詰め込むと、誰がどこを直せばよいかが分からなくなります。
+Part 4 では、意味を役割ごとに置き場所を分けます。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">情報</th><th>置き場所</th></tr>
+  <tr><td class="mb-rowlabel">列の技術的な意味</td><td>テーブル・列の COMMENT</td></tr>
+  <tr><td class="mb-rowlabel">コード値と名称の対応</td><td>コードマスタ（<code>COVERAGE_CODES</code>）と Semantic View のディメンション</td></tr>
+  <tr><td class="mb-rowlabel">集計・結合の作法</td><td>Semantic View</td></tr>
+  <tr><td class="mb-rowlabel">業務用語の正式な定義・同義語</td><td>Business Ontology（Part 8 で体験）</td></tr>
+</table>
+
+<p>
+<strong>Semantic View</strong> は、表のつながり、集計の切り口、数える値、日本語の同義語を1つにまとめたオブジェクトです。
+Semantic View をツールとして持たせた Cortex Agent は、これを読んで、日本語の質問から自分で SQL を作り、実行します。
+公式ドキュメントは、以前の Cortex Analyst から Cortex Agents への移行を推奨しています。このハンズオンでは、Cortexアナリストの画面は Semantic View を開いて見るためだけに使います（開くとワークスペースの編集画面になる）。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>補償コードの列に、業務上の意味を COMMENT で付ける</li>
+  <li>契約の商品と始期日から、適用される約款の版を決める表 <code>POLICY_YAKKAN</code> を作る</li>
+  <li>契約・補償・入金・事故をつなぎ、同義語と回答の作法を付けた Semantic View <code>POLICY_SERVICE_SV</code> を作り、SQL の <code>SEMANTIC_VIEW(...)</code> で問い合わせる</li>
+  <li>その Semantic View だけをツールに持つ社内分析用のエージェント <code>POLICY_ANALYTICS_AGENT</code> を Agent Studio の画面で作り、プレビューと <code>DATA_AGENT_RUN</code> で日本語の質問をする</li>
+  <li>業務用語の正式な定義の置き場所（Business Ontology）は、Part 8 で体験する</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>版の選び方を SQL で決めておけば、エージェントが版を推測しなくて済みます</li>
+  <li>社内分析用のエージェントに「入金日時より前に発生した事故はある？」と聞くと、東京さんの事故（11時30分の事故、入金は12時10分）が見つかります。回答と一緒に、エージェントが作った SQL も確かめられます</li>
+  <li>この Semantic View は社内分析用のエージェントだけが使い、代理店からの照会に答えるエージェントにはつなぎません。自由に SQL を作るツールは、照会してきた代理店の担当外の契約にも届く経路になるためです。同じ Cortex Agent でも、持たせるツールによって届く範囲が決まります。この演習では、自分（代理店 AG001 の担当者）に見える契約だけが行アクセスポリシーで集計されます</li>
+</ul>
+
+<p>
+詳しい図解は <a href="./20261125-part4-semantic-guide.html">Part 4 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part5">Part 5 代理店からの照会に答える（05_part5_agent.ipynb・35分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>安心保険サービスの担当者からチャットが届きます。「安心様が11月3日に友人の車を借りて1日自動車保険に入り、その日に対向車にぶつけられました。行政書士さんに相談したいそうですが、費用は対象ですか？」ここまでに作った部品を1つのエージェントに組み込み、答えさせます。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>3つのプロシージャ、業務フローのスキル、エージェント <code>APP.POLICY_INQUIRY_AGENT</code>（表示名「代理店照会サポート」）、評価データセットです。代理店の担当者が使う画面に見立てた Snowflake CoWork と、Agent Studio のプレビューから会話します。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p5-->
+  </div>
+  <figcaption>図7 Part 5 が担う場所（黒い箱）。Part 1〜4 の部品を、ツールを通してエージェントに持たせる</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+エージェントに何でもできる権限を持たせると、照会してきた代理店の担当外の契約を読んだり、答えたりするおそれがあります。
+そこで Part 5 では、エージェントに「決まったことだけをする道具」だけを渡します。
+</p>
+
+<ul>
+  <li>最初の振り分けは、LLM の判断ではなく、Part 1 の確率と閾値で行い、結果をログに残す</li>
+  <li>契約の照会は、証券番号の契約がログインした代理店の担当契約のときだけ、その契約だけを返すプロシージャで行う。担当外の契約と存在しない契約は、同じ応答にする（他の代理店の契約があるかどうかも教えない）</li>
+  <li>プロシージャは所有者の権限で動かし、呼ぶ側のロールにはプロシージャの USAGE だけを付ければよい形にする。ハンズオンでは ACCOUNTADMIN が所有者と呼ぶ側を兼ねるため、権限を分けた形は Part 6 で試す</li>
+  <li>版の境目の日付は文書マスタだけに置き、スキルや指示には書かない</li>
+</ul>
+
+<p>
+<strong>スキル</strong>は、エージェントに渡す業務の手順書（SKILL.md）です。
+このハンズオンのスキル <code>individual-policy-inquiry</code> には、振り分け、担当契約の照会、約款の参照、担当者への引継ぎの手順と、回答を断定せずに担当者へ回す条件（支払の可否、入金が事故より後、書類に要確認の項目があるときなど）を書いてあります。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>3つのプロシージャ（<code>route_inquiry</code>、<code>get_policy_detail</code>、<code>get_yakkan_versions</code>）を作り、1つずつ呼んで確かめる（担当外の契約では何も返らないことも確かめる）</li>
+  <li>業務フローのスキルをステージに置く</li>
+  <li>まず約款の検索だけを持つ最小のエージェントを Agent Studio の画面で作り、エージェントがツールをどう使うかを見る（5-5a）</li>
+  <li>4つのツール（3つのプロシージャと <code>yakkan_search</code>）とスキルを持つエージェントを作る</li>
+  <li>Agent Studio のプレビューで会話テストをする（一般照会、担当外の契約、版の特定、書類の照会、約款の図で答える質問など）</li>
+  <li>エージェントを Snowflake CoWork に追加し、代理店の担当者が使う画面に見立てて同じ質問をする</li>
+  <li>会話テストの10問と期待される振る舞いを評価データセットにし、エージェントの「評価」タブで評価する</li>
+  <li>点の低い質問について、ジャッジ（採点する LLM）の理由を読み、指示を1行直して公開し、同じデータセットで評価し直して比べる</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>別の代理店（AG002）の証券番号を聞いているあいだは、契約の詳細も、契約があるかどうかも出ません。担当契約の確認はエージェントの判断ではなく、ログインユーザーと行アクセスポリシー、プロシージャの SQL が強制しています</li>
+  <li>instructions とスキルは振る舞いを誘導するもので、強制ではありません。2026-11-24 の検証では、スキルに「条番号を原文どおり示す」と書いただけでは条番号が言い換えられ、エージェントの <code>response</code> の指示にも書いて初めて示されるようになりました。どこに書くと効くかは、会話テストで確かめます</li>
+  <li>プレビューの各回答の「トレースを表示」で、<code>yakkan_search</code> に版（<code>VERSION_ID</code>）の絞り込みが付いていることを確かめます</li>
+  <li>2026-12-09 の検証では、1回目の評価で、契約を照会しなくてよい質問（一般照会の T1、他の商品の T6、緊急の連絡の T7）で、証券番号を尋ねる（または触れる）ずれが見つかりました（T1・T7 が 0.67、T6 が 0.33）。会話テストで見落としやすい振る舞いも、ジャッジの理由を読むと見つかります。応答手順に1行足して公開した版では、T1・T7 が 1.0、T6 が 0.67 に上がり、answer_correctness の平均は 0.85 から 0.94 になりました。一方で、担当外の契約の T2 が実行ごとの揺れで 1.0 から 0.67 に下がりました。比べるときは、平均ではなく質問ごとに、点とジャッジの理由を見ます</li>
+</ul>
+
+<p>
+詳しい図解は <a href="./20261125-part5-agent-guide.html">Part 5 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="climax">山場：同じ質問でも、版で答えが変わる</h2>
+
+<p>
+Part 3 で見つけた版の違いは、Part 5 の会話テストで効いてきます。
+山場は2つあり、どちらも「同じ質問なのに、契約の始期日によって答えが変わる」場面です。
+</p>
+
+<h3>1日自動車保険：引用すべき条番号が変わる</h3>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-version-auto-->
+  </div>
+  <figcaption>図8 安心さんの2つの1日自動車保険の契約と、適用される版。法律相談の定義で引く行政書士法の条番号が版で異なる</figcaption>
+</figure>
+
+<p>
+11月3日の契約には2610版、8月14日の契約には2601版が適用されます。
+法律相談の定義で引く行政書士法の条番号は、2610版が「第1条の4第1項第4号」、2601版が「第1条の3第1項第4号」です。
+エージェントは、<code>get_policy_detail</code> が返した版で <code>yakkan_search</code> を絞るので、契約ごとに正しい条番号を引用できます。
+支払えるかどうかは、担当者の確認とします。
+</p>
+
+<h3>海外旅行保険：対象に含まれない物が変わる</h3>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-version-overseas-->
+  </div>
+  <figcaption>図9 5月のニューヨーク旅行と来年の旅行で、適用される版。2607版では、携行品の保険の対象に含まれない物にスマートフォンなどが加わった</figcaption>
+</figure>
+
+<p>
+代理店の担当者が「安心様から、5月のニューヨーク旅行でスマートフォンも壊れていたら携行品の保険で出たかと聞かれました」と照会すると、エージェントは契約の版（2404版）で約款を引きます。
+2404版では、対象に含まれない物にスマートフォンは挙がっていません。
+ただし、挙がっていないことだけを根拠に「補償されます」とは断定せず、担当者に回します。
+</p>
+
+<p>
+続けて「来年の8月に出発する旅行でも同じか」と照会すると、来年の契約はまだありません。
+エージェントは <code>get_yakkan_versions</code> で始期日から版（2607版）を決め、その版で約款を引きます。
+2607版では、携帯電話・スマートフォン・ノート型パソコンなどが対象に含まれない物にはっきり書かれているので、答えが「同じではない」に変わります。
+</p>
+
+<p>
+この2つの場面では、Part 1 の振り分け、Part 3 の改定箇所と検索、Part 4 の契約に当たる版、Part 5 の担当契約の確認とスキルが、すべて使われます。
+</p>
+
+<h2 id="part7">Part 7 事故報告書を作る（07_part7_accident_report.ipynb・20分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>11月3日の事故（CL-2611-0001）のあと、事故担当者のもとに、安心さんの手書きの保険金請求書兼事故状況報告書、修理工場の手書きの修理見積書、安心さんと修理工場からのメールが届きます。担当者は、事故写真も合わせて読み比べ、上長の承認と社内の共有に使う事故報告書を書かなければなりません。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>資料の抽出結果と確認結果、事故ごとのまとめ（ビュー <code>APP.ACCIDENT_DOSSIERS</code>）、事故報告書 <code>APP.ACCIDENT_REPORTS</code>、社内の事故担当者向けのエージェント <code>APP.ACCIDENT_REPORT_AGENT</code>（表示名「事故報告サポート」）です。CoWork から呼び、報告書を PowerPoint にします。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p7-->
+  </div>
+  <figcaption>図10 Part 7 が使う部品（黒い箱）。Part 0 のデータと Part 2・3 の部品を使う。社内向けのエージェントは図1には描いていない（流れは図11）</figcaption>
+</figure>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-accident-->
+  </div>
+  <figcaption>図11 届いた資料から、事故報告書と共有用のファイルまでの流れ。太枠は AI 関数や SQL の処理、二重線はテーブル・ビュー</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+事故報告書を書くには、形式の違う資料を読み、内容を1つずつ見比べる必要があります。
+手書きの書類は文字データを持たないスキャンで、見積書には表があり、メールには事実と相談が混ざっています。
+人が全部を書き写して見比べると時間がかかり、見落としも起きます。
+</p>
+
+<p>
+Part 7 では、Part 2 と同じ<strong>取り出すのは AI、比べるのは SQL、決めるのは人</strong>を、資料が5つある場面で使います。
+報告書は決まった項目を持つ下書きとして作り、原因の判断や支払の可否は書かせません。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>届いた4つの資料を、事故の書類として登録する</li>
+  <li>AI_EXTRACT で、手書きの修理見積書から項目と修理項目の表を、事故状況報告書とメールから項目・チェック欄・相談の一覧を取り出す（スキャン PDF もメールのファイルもそのまま渡す）</li>
+  <li>登録番号・日時・入庫日・合計金額を SQL で突き合わせ、修理項目が事故の損傷と合っているかを Snowflake Decision で判定する</li>
+  <li>事故ごとの資料を1つの JSON にまとめ、AI_COMPLETE の構造化出力で事故報告書（事故の内容・原因・損害・お問い合わせ・要確認の点・出典）を作る</li>
+  <li>報告書を返すプロシージャと社内向けのエージェントを作り、CoWork から PowerPoint にする</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>手書きのスキャン PDF でも、項目・チェック欄・表を取り出せます（検証ではスコア 0.78〜0.96）。合計金額の突き合わせは、AI が表の数字を読み違えていないかの確かめにもなります</li>
+  <li>前部の事故なのに、見積書にはリアバンパーの補修が入っています。修理工場のメールには「入庫時の点検で見つけた傷」とあります。Snowflake Decision はこの項目だけ確率を低く返し（検証では 0.25〜0.41）、要確認になります。認めるかどうかは担当者が決めます</li>
+  <li>前の工程の AI の読み違いは、後の判定にそのまま届きます。検証では、写真の所見が損傷の左右を取り違えたとき、前部の修理項目まで確率が下がりました。Part 2 の写真の指示に「運転席から見た左右」を書いて直しています</li>
+  <li>構造化出力が守るのは JSON の形で、中身が足りていることまでは守りません。件数を SQL で確かめ、足りなければ作り直します</li>
+  <li>報告書の原因は「お客様の申告によれば」で書き、過失割合や支払の可否は書きません。代理店向けの照会エージェントとは分けて社内向けのエージェントを作るのは、要確認の理由のような社内の情報を、代理店向けの窓口に出さないためです</li>
+</ul>
+
+<p>
+詳しい図解は <a href="./20261125-part7-accident-report-guide.html">Part 7 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part8">Part 8 代理店の実績を集計するエージェントを育てる（08_part8_context.ipynb・16分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>安心保険サービスの担当者が、今度は自分の代理店の実績を聞いてきます。「ちょいのり保険の契約は何件？」「海外旅行保険の挙績は？」「1日自動車保険の事故は何件？」。表のつながりは Semantic View で分かっても、社内の言葉と現場の集計の決まりは、表のどこにも書かれていません。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>代理店の実績の Semantic View <code>SALES.AGENCY_SALES_SV</code>、Business Ontology のドメイン <code>agency_sales</code> の3つの用語、Cortex Sense のコンテキスト <code>SALES.AGENCY_SALES_CONTEXT</code>、3段階のエージェント <code>APP.AGENCY_SALES_AGENT_SV</code>・<code>_BON</code>・<code>_SENSE</code> です。Part 5 のエージェントとは別に作ります。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-context-->
+  </div>
+  <figcaption>図12 同じ7問を3つの構成のエージェントに聞いた結果。値は 2026-12-09 の検証（回答の結論に正解の値があるかを SQL で突き合わせた）</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+Semantic View だけを持つエージェントは、保険料の合計のような基本の集計には答えられます。
+しかし「挙績」が何を指すかを知らないため数え方を並べて決めず、「ちょいのり保険」が1日自動車保険の愛称であることも推測に頼ります。
+さらに、テスト契約（<code>TST-</code> で始まる番号）を除く、取下げの事故は数えない、という現場の作法は、営業推進部の集計ルールの文書と、先輩が毎月流している集計 SQL にしか現れません。
+</p>
+
+<p>
+Part 8 では、言葉の<strong>意味</strong>を Business Ontology に、集計の<strong>作法</strong>を Cortex Sense に置き、どの部品がどの種類のずれを直すかを比べます。
+</p>
+
+<table>
+  <tr><th class="mb-rowlabel">段階</th><th>エージェントが持つもの</th><th>直るずれ</th><th>正答（7問）</th></tr>
+  <tr><td class="mb-rowlabel">1</td><td>Semantic View</td><td>表の結合と基本の集計</td><td>1</td></tr>
+  <tr><td class="mb-rowlabel">2</td><td>＋Business Ontology（用語の正式な定義。人が承認する）</td><td>言葉の意味（挙績・損害率）</td><td>3</td></tr>
+  <tr><td class="mb-rowlabel">3</td><td>＋Cortex Sense（文書とクエリ履歴から作るコンテキスト）</td><td>現場の作法（テスト契約・取下げを除く）</td><td>7</td></tr>
+</table>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>代理店の実績の表と、集計ルールの文書を見る。先輩の集計 SQL を流して、クエリ履歴に残す</li>
+  <li>Semantic View を作り、段階1のエージェントを Agent Studio の画面で作って質問する</li>
+  <li>Business Ontology に「ちょいのり保険」を画面で下書きし、計算式つきの「挙績」「損害率」を SQL で下書きして、確かめてから承認する</li>
+  <li>Cortex Sense のコンテキストを作り、取り込む範囲（表・Semantic View・文書・クエリ履歴、紐づけるドメイン）を書いて、ビルドを始める</li>
+  <li>講師のデモで、3つのエージェントを評価（Part 5 と同じ Cortex Agent evaluations）と SQL の突き合わせで比べ、Cortex Sense に訂正（corrections）を1つ入れて答えが変わることを見る</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>Business Ontology の用語は、下書きを人が確かめて承認したものだけが使われます。承認から検索への反映までは最大6時間、Cortex Sense のビルドは数時間かかることがあります（検証では約2分）。当日は作るところまでを行い、比較は講師が前日までに準備したアカウントで見せます。自分のアカウントでは 8-6 で後日比べられます</li>
+  <li>評価の中ではツールがユーザー <code>SYSTEM</code> として動き、検証では段階2の用語の検索結果が返らず、段階2の点が低く出ました。評価の点だけで決めず、SQL での突き合わせとジャッジの理由を合わせて読みます</li>
+  <li>段階3は Semantic View の外の SQL も実行できる設定にするため、代理店ごとの絞り込みは、表の行アクセスポリシーで守っています。エージェントに広い道具を渡すときほど、データの側の守りが要ります</li>
+  <li>1つの Semantic View だけで使う決まりなら、Semantic View の指示に書いても直せます。会社で共有する意味は Business Ontology に、現場の作法と訂正は Cortex Sense に置くと、別の Semantic View やエージェントでも同じ答えになります</li>
+</ul>
+
+<p>
+Business Ontology と Cortex Sense は Private Preview の機能で、アカウントで有効になっている必要があります。
+詳しい図解は <a href="./20261125-part8-context-guide.html">Part 8 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="part6">Part 6 その先へ：外部の AI アプリから使う（06_option_gateway_mcp.ipynb・オプション・25分）</h2>
+
+<div class="mb-grid-2">
+  <div class="mb-card">
+    <div class="mb-card-label">場面</div>
+    <p>社内には、Snowflake の外で動く AI アプリ（社内チャット、LangChain のエージェント、Claude・ChatGPT など）もあります。代理店システムのような外のアプリからも、担当契約の確認や版の絞り込みを守ったまま、同じエージェントを使いたくなります。</p>
+  </div>
+  <div class="mb-card">
+    <div class="mb-card-label">作るものと行き先</div>
+    <p>エージェントを公開する MCP Server <code>APP.POLICY_INQUIRY_MCP</code>、最小権限のロールとサービスユーザー、外部アクセス統合です。Notebook を外部 AI アプリに見立てて呼び出します。</p>
+  </div>
+</div>
+
+<figure class="mb-figure">
+  <div class="mb-figure-frame">
+<!--FIG:story-map-p6-->
+  </div>
+  <figcaption>図13 Part 6 が担う場所（黒い箱）。入口が1つ増えるだけで、エージェントから下は Part 5 と同じ</figcaption>
+</figure>
+
+<h3>なぜ必要か</h3>
+
+<p>
+外部のアプリにデータへ直接届く経路を渡すと、Part 5 で作った守り（担当契約の確認、照会できる範囲）を迂回されてしまいます。
+エージェントを1つのツールとして公開すれば、守りは Snowflake の側に残ります。
+<strong>MCP Server</strong> は、Snowflake のエージェントなどを MCP（Model Context Protocol）のツールとして外部に公開するオブジェクトです。
+外部アプリのモデルの呼び出しも、<strong>Cortex AI Gateway</strong> を通せば、Snowflake の権限・トレース・コストの管理に入ります。
+</p>
+
+<h3>この Notebook でやること</h3>
+
+<ol>
+  <li>Part 5 のエージェントだけを公開する MCP Server を作る（SQL 実行ツールは載せない）</li>
+  <li>MCP クライアント用の最小権限のロールと、サービスユーザーを作る（契約の表への SELECT は付けない）</li>
+  <li>Notebook から自アカウントの REST API に出られるよう、ネットワークルールと外部アクセス統合を作り、Notebook のサービスに付ける</li>
+  <li>Notebook を外部 AI アプリに見立て、AI Gateway 経由でモデル（<code>claude-sonnet-4-6</code>）を呼び、モデルがツールを選んだら MCP Server 経由でエージェントを呼ぶ</li>
+  <li>AI Gateway のトレースと、エージェント側の記録を見る</li>
+</ol>
+
+<h3>ここで気づいてほしいこと</h3>
+
+<ul>
+  <li>外部アプリから見ると、エージェントは MCP の1つのツールです。どのツールをいつ使うかは外部アプリ側のモデルが決めますが、担当契約の確認・照会できる範囲・版の絞り込みは、エージェントとプロシージャが守ります（MCP のサービスユーザーも、代理店の担当者として登録する）</li>
+  <li>AI Gateway が記録するのは、モデルの呼び出しです。MCP Server の呼び出しは AI Gateway を通らないため、エージェントの中の動きはエージェント側の記録で見ます</li>
+  <li>ツールの結果（回答と、その中の契約情報）は、Snowflake の外のアプリとモデルに渡ります。外部に公開する前に、ツールが何を返すかを決めておきます</li>
+</ul>
+
+<p>
+Cortex AI Gateway はプレビューで、AWS の商用リージョン（一部のリージョンを除く）のアカウントだけで使えます。
+使えるかどうかは、<code>SHOW AI GATEWAYS</code> が1行返るかで確かめます。
+除外されるリージョンは、公式ドキュメントの <a href="https://docs.snowflake.com/en/developer-guide/cortex-ai-cookbook/gateway-governance-quickstart">Cortex AI Gateway governance quickstart</a> にあります。
+詳しい図解は <a href="./20261125-part6-gateway-mcp-guide.html">Part 6 の図解ガイド</a>にあります。
+</p>
+
+<h2 id="principles">全体を通した設計の考え方</h2>
+
+<p>
+Part 0〜8 を通して、同じ考え方が形を変えて何度も出てきます。
+Notebook を進めながら、いまどの考え方を体験しているのかを意識すると、自分の業務に持ち帰りやすくなります。
+</p>
+
+<table>
+  <tr><th>考え方</th><th>このハンズオンでの場面</th></tr>
+  <tr><td>確からしさを付けて判定させ、決まったルールで振り分ける</td><td>Part 1 の確率と閾値、Part 2 のスコアと写真の判定、Part 7 の修理項目の判定</td></tr>
+  <tr><td>取り出すのは AI、比べるのは SQL、決めるのは人</td><td>Part 2 の日付の突き合わせ、Part 3 の改定箇所の確定、Part 7 の資料どうしの突き合わせ</td></tr>
+  <tr><td>決めきれないものは自動で答えない</td><td>Part 1 の用件の確認と有人対応、Part 5 の担当者への引継ぎ、Part 7 の要確認の点</td></tr>
+  <tr><td>強制はプロシージャと行アクセスポリシー、誘導は指示とスキル</td><td>Part 5 の担当契約の確認、Part 6 の MCP Server、Part 8 の代理店ごとの集計</td></tr>
+  <tr><td>意味は役割ごとに置き場所を分ける</td><td>Part 4 の COMMENT・コードマスタ・Semantic View、Part 8 の Business Ontology（言葉の意味）と Cortex Sense（現場の作法）</td></tr>
+  <tr><td>変わる事実はデータに置く</td><td>Part 4 の契約に当たる版の表、Part 5 の版の照会</td></tr>
+  <tr><td>直す前と後を、同じ物差しで比べる</td><td>Part 5 の評価データセットと、版ごとの評価の比較、Part 8 の3段階の評価と SQL の突き合わせ</td></tr>
+  <tr><td>AI の出力は、形と中身を分けて確かめる</td><td>Part 7 の構造化出力（形）と、件数の確認（中身）</td></tr>
+</table>
+
+<h2 id="notes">前提と限界</h2>
+
+<ul>
+  <li>参加者は一人ずつ自分の Snowflake アカウントで、同じ手順で同じ環境を作ります。ロールは ACCOUNTADMIN を使います</li>
+  <li>Snowflake Decision を使うため、アカウントの <code>CORTEX_ENABLED_CROSS_REGION</code> が <code>AWS_US</code>・<code>AWS_GLOBAL</code>・<code>ANY_REGION</code> のいずれかである必要があります</li>
+  <li>Notebook の期待結果は、2026-11-24〜12-09 の検証の値です。AI 関数の確率や要約は、実行ごとに少し変わります。Part 5 の評価のスコアも、ジャッジの LLM が採点するため実行ごとに揺れます</li>
+  <li>Part 5 の評価の指標のうち、tool_selection_accuracy は Public Preview です。評価は1往復の質問だけを扱います。tool_selection_accuracy が採点するツールの一覧（公式ドキュメント）にスキルはないため、このハンズオンでは採点の対象外として扱います</li>
+  <li>Part 7 の資料はハンズオン用の架空のもので、手書きの文字はフォントで描いたものです。白紙の様式（<code>data/forms/</code>）に手で書いてスキャンし、差し替えることもできます</li>
+  <li>CoWork での文書の作成には、エージェントにコード実行ツールが要ります。作ったファイルの受け取り方は、当日の画面の案内に従います</li>
+  <li>Business Ontology と Cortex Sense は Private Preview の機能です。承認から検索への反映まで最大6時間、Cortex Sense のビルドに数時間かかることがあるため、Part 8 の3段階の比較は講師のデモで見せます。Part 5 の標準のエージェントは Business Ontology を使わないため、Part 8 を省いても影響はありません</li>
+  <li>Part 6 はオプションです。Cortex AI Gateway が使えないアカウントでは、6-0 の確認で止まります</li>
+  <li>この演習では、代理店と担当者の対応を表（<code>CORE.AGENCY_USERS</code>）に手で登録します。本番では、人事・代理店管理のシステムから連携して持ちます。評価の中のツール呼び出しはユーザー <code>SYSTEM</code> として動くため、評価の前に <code>SYSTEM</code> も担当者として登録します</li>
+  <li>データはすべて架空です。約款と請求書の記入例は東京海上日動の公開資料で、事故写真は日時表示を書き換え、ナンバーを塗りつぶしてあります</li>
+</ul>
+
+</main><!-- /.mb-main -->
+
+<aside class="mb-glossary" aria-labelledby="glossary-title">
+  <h2 id="glossary-title">用語リスト</h2>
+  <dl>
+    <dt>約款の版</dt>
+    <dd>改定ごとの約款。どの版が適用されるかは始期日で決まる。このハンズオンでは2商品×2版の4冊。</dd>
+    <dt>始期日</dt>
+    <dd>保険期間の始まる日。</dd>
+    <dt>Snowflake Decision</dt>
+    <dd>AI_COMPLETE に model =&gt; 'snowflake-decision' を指定して呼ぶ判定の機能。選択肢ごとの確率と confidence を返す。</dd>
+    <dt>confidence</dt>
+    <dd>選択肢の確率が1つにどれだけ偏っているかを表す 0〜1 の値。選んだ区分の確率とは別の値。</dd>
+    <dt>AI_EXTRACT</dt>
+    <dd>ファイルから、指定した項目や表を取り出す AI 関数。scores =&gt; TRUE で項目ごとのスコアも返す。</dd>
+    <dt>Cortex Search</dt>
+    <dd>テキストを意味の近さで検索するサービス。属性（このハンズオンでは版と商品）で絞り込める。</dd>
+    <dt>Semantic View</dt>
+    <dd>表のつながり、集計の切り口、数える値、同義語をまとめたオブジェクト。ツールとして持たせた Cortex Agent が、質問から SQL を作るときに読む。</dd>
+    <dt>Cortex Agent</dt>
+    <dd>指示とスキルに従ってツールを選んで呼び、回答を作るエージェント。</dd>
+    <dt>スキル</dt>
+    <dd>エージェントに渡す業務の手順書（SKILL.md）。エージェントは name と description を見て使うかどうかを決める。</dd>
+    <dt>所有者権限のプロシージャ</dt>
+    <dd>EXECUTE AS OWNER で動くプロシージャ。呼ぶ側に表への権限がなくても、プロシージャの SQL が決めた範囲だけを返す。</dd>
+    <dt>Snowflake CoWork</dt>
+    <dd>業務ユーザーがエージェントと会話する画面。</dd>
+    <dt>MCP Server</dt>
+    <dd>Snowflake のエージェントなどを MCP（Model Context Protocol）のツールとして外部に公開するオブジェクト。</dd>
+    <dt>Cortex AI Gateway</dt>
+    <dd>外部アプリのモデル呼び出しの入口。モデルへのアクセス、トレース、利用者ごとのコストを Snowflake で管理する。プレビュー。</dd>
+    <dt>ドキュメント処理プレイグラウンド</dt>
+    <dd>書類を選んで、AI_EXTRACT と AI_PARSE_DOCUMENT の結果を画面で試す場所。試した内容を SQL にできる。</dd>
+    <dt>構造化出力</dt>
+    <dd>AI_COMPLETE の response_format に JSON スキーマを渡し、決まった項目を持つ JSON で答えさせる方法。</dd>
+    <dt>評価（Cortex Agent evaluations）</dt>
+    <dd>評価データセットの質問でエージェントを動かし、指標ごとに採点する機能。回答の正しさと一貫性はジャッジ（採点する LLM）が、ツールの選び方は期待したツールとの比べ合わせで採点する。</dd>
+    <dt>評価データセット</dt>
+    <dd>質問と、期待される振る舞い（ground truth）の組。直す前と後を同じ物差しで比べるために残しておく。</dd>
+    <dt>エージェントの版</dt>
+    <dd>公開するたびに作られる VERSION$1、VERSION$2…。既定の版が、CoWork などから呼ばれる。</dd>
+    <dt>コード実行ツール</dt>
+    <dd>エージェントが隔離された環境で Python を動かすツール。CoWork で PDF・Word・PowerPoint を作るときに要る。</dd>
+    <dt>Business Ontology</dt>
+    <dd>業務用語の正式な定義・同義語・関係を、承認を経て管理する機能。Private Preview。</dd>
+    <dt>Cortex Sense</dt>
+    <dd>表・Semantic View・文書・クエリ履歴を読み、エージェントが SQL を作る前に引けるコンテキスト（表の規則、集計の作法、SQL の例、訂正）を作る機能。Private Preview。</dd>
+    <dt>行アクセスポリシー</dt>
+    <dd>ログインユーザーなどに応じて、表のどの行が見えるかを決める仕組み。このハンズオンでは代理店ごとに担当契約だけを見せる。</dd>
+    <dt>挙績</dt>
+    <dd>このハンズオンの架空の営業推進部の定義では、保険料 − 解約返戻金。Part 8 で Business Ontology に登録する。</dd>
+  </dl>
+</aside>
+
+</div><!-- /.mb-wrap -->
+
+<footer class="mb-footer">東京海上 AI基盤ハンズオン 物語ガイド（データはすべて架空。数値は 2026-11-24〜12-09 の検証結果）</footer>
+
+</div>
+</body>
+</html>

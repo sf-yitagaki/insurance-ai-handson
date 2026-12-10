@@ -1,0 +1,44 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  proc/.style={draw, line width=1.6pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  tbl/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush left, fill=white, text width=#1, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% ---- 同じページを2つのモードで読む ----
+\node[box=7.6cm, anchor=north west] (lay) at (-8.5,0)
+  {\textbf{3-1b　LAYOUT の本文}（海外旅行保険 2404版 p.27）\\[3pt]
+   \texttt{\# 注2 関節等の説明図}\\
+   \texttt{![img-0.jpeg](img-0.jpeg)}\\
+   \texttt{![img-1.jpeg](img-1.jpeg)}\\
+   \texttt{別表2 第4条（保険金を支払わない場合…）}\\[3pt]
+   {\footnotesize 図の中身は本文に入らない。等級表は「上肢の3大関節」と書くが、どの関節かは図にしかない}};
+
+\node[proc=7.6cm, anchor=north east] (ag) at (8.5,0)
+  {\textbf{3-1d　AGENTIC の images}（同じページ）\\[3pt]
+   img-0：image\_type ＝ \textbf{diagram}\\
+   \quad summary：骨格と主な関節の図（英語で返る）\\
+   \quad details.components の label：\\
+   \quad 肩関節・ひじ関節・手関節・\\
+   \quad 股関節・ひざ関節・足関節・\\
+   \quad 上肢の3大関節・下肢の3大関節 など\\
+   img-1：\textbf{diagram}（手と足の骨と関節）\\[3pt]
+   {\footnotesize 本文（content）は LAYOUT と同じ}};
+\draw[arr] (lay.east |- ag) -- node[above, font=\footnotesize]{図だけ} (ag.west);
+
+% ---- 種類で扱いを分ける ----
+\node[proc=16.3cm, anchor=north west] (rt) at (-8.5,-5.6)
+  {\textbf{3-1e　image\_type で扱いを分ける}（検証では7ページから13個）\\[4pt]
+   \begin{tabular}{@{}p{3.6cm}p{2.6cm}p{9.9cm}@{}}
+   \textbf{image\_type} & \textbf{検証の数} & \textbf{扱い}\\
+   diagram & 12 & 要約を日本語に訳し、ラベルを並べて「図の説明」にする\\
+   chart・table・infographic & 0（約款にはない） & 同じく「図の説明」にする\\
+   other（二次元コードなど） & 1（p.164） & 検索に入れない\\
+   エラーの印のある図 & 0 & 検索に入れない\\
+   \end{tabular}};
+\draw[arr] (ag.south) -- (ag.south |- rt.north);
+
+\node[tbl=16.3cm, anchor=north west] (nt) at (-8.5,-9.3)
+  {\textbf{KNOWLEDGE.YAKKAN\_FIGURE\_NOTES}　→　3-3 で1図1チャンク（chunk\_type ＝ figure）にして検索サービスへ\\[3pt]
+   {\footnotesize 「図の説明（AI が図から読み取った内容。原本の図で確かめること）：…　図の中のラベル：肩関節、ひじ関節、手関節…」}};
+\draw[arr] (rt) -- (nt);
+\end{tikzpicture}

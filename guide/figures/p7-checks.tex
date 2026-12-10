@@ -1,0 +1,38 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=5pt, fill=white, font=\small},
+  chk/.style={draw, line width=0.8pt, align=flush left, inner sep=5pt, fill=white, font=\small, text width=#1, minimum height=1.0cm, anchor=west},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% ---- 決まった比較（SQL） ----
+\node[font=\small\bfseries, anchor=west] at (-8.4,0.9) {決まった比較（SQL）};
+\foreach \i/\t/\v in {
+  0/登録番号が契約の借用自動車と一致（2つの資料）/品川000あ0002,
+  1/事故の日時が事故受付と一致/2026-11-03 15:20,
+  2/入庫日が事故日以降/2026-11-05,
+  3/明細の合計（税込）が合計金額と一致/{398,000 × 1.1 = 437,800}} {
+  \node[chk=7.4cm] (s\i) at (-8.4,-1.15*\i) {\t};
+  \node[chk=4.4cm] (sv\i) at (0.0,-1.15*\i) {\v};
+  \node[chk=3.4cm] (sn\i) at (5.4,-1.15*\i) {要確認ではない};
+  \draw[arr] (s\i.east) -- (sv\i.west);
+  \draw[arr] (sv\i.east) -- (sn\i.west);
+}
+
+% ---- 修理項目ごとの判定（Decision） ----
+\node[font=\small\bfseries, anchor=west] at (-8.4,-5.0) {修理項目ごとの判定（Snowflake Decision の noul、閾値 0.7）};
+\node[box, text width=7.0cm, anchor=north west, font=\footnotesize] (st) at (-8.4,-5.45)
+  {\textbf{state}\\【申告された事故状況】右前にぶつかった\\【事故写真から読み取った内容】右前の損傷\\【修理工場からのメール】リアの傷は入庫時に見つけた\\【見積の修理項目】1項目ずつ（右の5項目）};
+\foreach \i/\t/\v/\n in {
+  0/{フロントバンパー・\\右ヘッドランプ・\\右フロントフェンダー}/0.78〜0.95/要確認ではない,
+  1/フロント廻り（塗装）/0.62〜0.78/実行で変わる,
+  2/{リアバンパー（すり傷）\\の補修}/0.25〜0.41/\textbf{要確認}} {
+  \node[chk=3.9cm] (d\i) at (-0.3,-6.0-1.45*\i) {\t};
+  \node[chk=1.9cm] (dv\i) at (4.3,-6.0-1.45*\i) {\v};
+  \node[chk=2.4cm] (dn\i) at (6.9,-6.0-1.45*\i) {\n};
+  \draw[arr] (d\i.east) -- (dv\i.west);
+  \draw[arr] (dv\i.east) -- (dn\i.west);
+}
+\draw[line width=1.6pt] (dn2.north west) rectangle (dn2.south east);
+\draw[arr] (st.east) -- (d1.west);
+\node[font=\footnotesize, align=flush left, anchor=north west] at (-8.4,-10.2)
+  {写真の日時表示（Part 2）の要確認と合わせて、担当者が原本で確かめる。0.7 は仮の閾値で、業務で決める};
+\end{tikzpicture}

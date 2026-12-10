@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Markdown から自動生成される HTML（リポジトリには入れない）
+*.html
+# 図解ガイドは配布物なのでリポジトリに入れる（tools/build_guides.py で生成）
+!guide/*.html

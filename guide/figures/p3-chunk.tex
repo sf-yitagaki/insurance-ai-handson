@@ -1,0 +1,50 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  proc/.style={draw, line width=1.6pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  tbl/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush left, fill=white, text width=#1, font=\small, inner sep=6pt},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% ---- 元のページ ----
+\node[tbl=6.3cm, anchor=north west] (pg) at (-8.5,0)
+  {\textbf{KNOWLEDGE.YAKKAN\_PAGES の1行}\\[3pt]
+   version\_id：ICHI\_AUTO\_2610\\
+   product\_code：ICHINICHI\_AUTO\\
+   pdf\_page：61　printed\_page：60\\
+   content：ページ本文（Markdown）};
+
+\node[proc=8.4cm, anchor=north east] (sp) at (8.5,0)
+  {\textbf{3-3　SPLIT\_TEXT\_RECURSIVE\_CHARACTER}\\[3pt]
+   content を Markdown の区切りで 1500 文字以内に分ける\\
+   隣のチャンクと 200 文字を重ねる（区切り目の文脈を残す）\\[3pt]
+   {\footnotesize 多くのページは1チャンク。長いページは複数に分かれる（検証時は 2601版が142ページから約145チャンク）}};
+\draw[arr] (pg.east |- sp) -- (sp.west);
+
+% ---- 分割と重なり ----
+\begin{scope}[shift={(-8.5,-3.4)}]
+  \draw[line width=0.8pt] (0,0) rectangle (17,0.5);
+  \node[font=\small, anchor=west] at (0.15,0.25) {長いページの本文};
+  \draw[line width=1.6pt] (0,-0.9) rectangle (7.0,-0.4);
+  \node[font=\small] at (3.5,-0.65) {チャンク 0};
+  \draw[line width=1.6pt] (5.8,-1.6) rectangle (12.8,-1.1);
+  \node[font=\small] at (9.3,-1.35) {チャンク 1};
+  \draw[line width=1.6pt] (11.6,-2.3) rectangle (17,-1.8);
+  \node[font=\small] at (14.3,-2.05) {チャンク 2};
+  \draw[line width=0.8pt, dashed] (5.8,-0.4) -- (5.8,-1.1);
+  \draw[line width=0.8pt, dashed] (7.0,-0.4) -- (7.0,-1.1);
+  \node[font=\footnotesize, anchor=north] at (6.4,-1.65) {重なり 200 文字};
+\end{scope}
+
+% ---- チャンクの行 ----
+\node[tbl=16.3cm, anchor=north west] (ch) at (-8.5,-6.3)
+  {\textbf{KNOWLEDGE.YAKKAN\_CHUNKS の1行}（version\_id などの列は元のページから引き継ぐ）\\[3pt]
+   chunk ＝【１日自動車保険 約款集（2026年10月1日以降始期用） 表記60（PDF p.61）】＋ チャンクの本文\\[2pt]
+   {\footnotesize 先頭に出典を書き込むので、検索結果のチャンクだけを見ても、どの版のどのページか分かる}};
+
+\node[proc=16.3cm, anchor=north west] (ss) at (-8.5,-8.85)
+  {\textbf{3-3b　CREATE CORTEX SEARCH SERVICE KNOWLEDGE.YAKKAN\_SEARCH}\\[3pt]
+   ON chunk：意味の近さで検索する列（EMBEDDING\_MODEL は snowflake-arctic-embed-l-v2.0）\\
+   ATTRIBUTES version\_id, product\_code：検索の前に絞り込める列\\
+   そのほかの列（title・relative\_path・pdf\_page・printed\_page）：結果と一緒に返す};
+\draw[arr] (ch) -- (ss);
+\draw[arr] (-0.0,-5.9) -- (ch.north -| 0,0);
+\end{tikzpicture}

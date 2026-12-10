@@ -1,0 +1,80 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, fill=white, align=flush center, inner sep=3pt, font=\footnotesize, text width=2.8cm},
+  agentbox/.style={box, line width=1.6pt},
+  rowl/.style={font=\small\bfseries, anchor=east, align=flush right},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+% 列の中心（左から：Part 1 問い合わせ／Part 3 改定箇所／Part 3 検索／Part 2 書類／Part 4 契約の意味／Part 4 社内の分析）
+\def\ca{-8.125} \def\cb{-4.875} \def\cc{-1.625} \def\cd{1.625} \def\ce{4.875} \def\cf{8.125}
+% 段の中心
+\def\ya{0} \def\yb{-2.2} \def\yc{-4.4} \def\yd{-7.0} \def\ye{-9.8}
+
+% 段の名前
+\node[rowl] at (-9.8,\ya) {入口};
+\node[rowl] at (-9.8,\yb) {エージェント};
+\node[rowl] at (-9.8,\yc) {ツール};
+\node[rowl] at (-9.8,\yd) {部品};
+\node[rowl] at (-9.8,\ye) {データ};
+
+% 入口
+\node[box, text width=9.29cm, minimum height=1.5cm] (e1) at (-4.875,\ya)
+  {{\scriptsize Part 5}\\Snowflake CoWork・Agent Studio のプレビュー\\{\scriptsize 代理店の担当者が、お客様から受けた相談を照会する}};
+\node[box, text width=6.04cm, minimum height=1.5cm] (e2) at (3.25,\ya)
+  {{\scriptsize Part 6（オプション）}\\外部 AI アプリ\\{\scriptsize モデルは AI Gateway、エージェントは MCP Server 経由}};
+\node[box, minimum height=1.5cm] (e3) at (\cf,\ya)
+  {{\scriptsize Part 4}\\社内の分析者\\{\scriptsize プレビュー・SQL\\で質問する}};
+
+% エージェント
+\node[agentbox, text width=15.79cm, minimum height=1.5cm] (ag) at (-1.625,\yb)
+  {{\scriptsize Part 5}\\\textbf{POLICY\_INQUIRY\_AGENT（代理店照会サポート）}\\{\scriptsize instructions とスキル individual-policy-inquiry に従い、振り分け、担当契約の照会、約款の参照、担当者への引継ぎを行う}};
+\draw[arr] (e1.south) -- (e1.south |- ag.north);
+\draw[arr] (e2.south) -- (e2.south |- ag.north);
+% 社内分析用のエージェント（Part 4）。Semantic View をツールに持ち、自分で SQL を作る。代理店の照会に答えるエージェントとは別に作り、つながない
+\node[agentbox, minimum height=1.5cm] (ag2) at (\cf,\yb)
+  {{\scriptsize Part 4}\\\textbf{社内分析用}\\{\scriptsize \mbox{POLICY\_ANALYTICS\_}\\\mbox{AGENT}}};
+\draw[arr] (e3.south) -- (ag2.north);
+
+% ツール（Part 5 で作る）
+\node[box, minimum height=1.1cm] (t1) at (\ca,\yc) {\mbox{route\_inquiry}\\{\scriptsize 振り分け}};
+\node[box, minimum height=1.1cm] (t2) at (\cb,\yc) {\mbox{get\_yakkan\_versions}\\{\scriptsize 約款の版の照会}};
+\node[box, minimum height=1.1cm] (t3) at (\cc,\yc) {\mbox{yakkan\_search}\\{\scriptsize 約款検索}};
+\node[box, text width=6.04cm, minimum height=1.1cm] (t4) at (3.25,\yc) {\mbox{get\_policy\_detail}\\{\scriptsize 担当代理店の契約だけを照会}};
+\node[box, minimum height=1.1cm] (t6) at (\cf,\yc) {\mbox{policy\_service\_sv}\\{\scriptsize Semantic View から SQL を作る}};
+\draw[line width=0.8pt] (ag.south) -- (\cc,-3.4);
+\draw[line width=0.8pt] (\ca,-3.4) -- (3.25,-3.4);
+\foreach \x/\t in {\ca/t1, \cb/t2, \cc/t3, 3.25/t4} {
+  \draw[arr] (\x,-3.4) -- (\x,0 |- \t.north);
+}
+\draw[arr] (ag2.south) -- (t6.north);
+
+% 部品（Part 1〜4 で作る）
+\node[box, minimum height=2.3cm] (a1) at (\ca,\yd)
+  {{\scriptsize Part 1}\\区分の定義と閾値\\{\scriptsize Snowflake Decision}\\{\scriptsize の criteria と CASE 式}};
+\node[box, minimum height=2.3cm] (a2) at (\cb,\yd)
+  {{\scriptsize Part 3}\\版の改定箇所\\{\scriptsize \mbox{YAKKAN\_CHANGES}}\\{\scriptsize 人が原本で確かめた\\行だけを確定にする}};
+\node[box, minimum height=2.3cm] (a3) at (\cc,\yd)
+  {{\scriptsize Part 3}\\商品と版で絞れる検索\\{\scriptsize \mbox{YAKKAN\_SEARCH}}\\{\scriptsize Cortex Search\\本文と図の説明}};
+\node[box, minimum height=2.3cm] (a4) at (\cd,\yd)
+  {{\scriptsize Part 2}\\書類の確認結果\\{\scriptsize \mbox{CLAIM\_DOC\_CHECKS}}\\{\scriptsize AI\_EXTRACT\\AI\_COMPLETE}};
+\node[box, minimum height=2.3cm] (a5) at (\ce,\yd)
+  {{\scriptsize Part 4}\\契約に当たる約款の版\\{\scriptsize \mbox{POLICY\_YAKKAN}}\\{\scriptsize 商品と始期日で\\版を決める表}};
+\node[box, minimum height=2.3cm] (a6) at (\cf,\yd)
+  {{\scriptsize Part 4}\\社内の分析用\\{\scriptsize \mbox{POLICY\_SERVICE\_SV}}\\{\scriptsize Semantic View\\照会用のエージェント\\にはつながない}};
+\foreach \x/\t/\a in {\ca/t1/a1, \cb/t2/a2, \cc/t3/a3, \cd/t4/a4, \ce/t4/a5, \cf/t6/a6} {
+  \draw[line width=0.8pt] (\x,0 |- \t.south) -- (\x,0 |- \a.north);
+}
+
+% データ（Part 0 で読み込む）
+% 約款 PDF と請求書・事故写真は同じステージにある。文書マスタは POLICY_YAKKAN の入力なので契約データと同じ箱に置く
+\node[box, minimum height=1.6cm] (d1) at (\ca,\ye)
+  {{\scriptsize Part 0}\\問い合わせ 14 件\\{\scriptsize \mbox{CHAT\_INQUIRIES}}};
+\node[box, text width=9.29cm, minimum height=1.6cm] (d2) at (\cc,\ye)
+  {{\scriptsize Part 0}\\ステージのファイル：約款 PDF 4 冊（2 商品 × 2 版）・請求書・事故写真\\{\scriptsize Part 3 で AI\_PARSE\_DOCUMENT で取り出す（本文は LAYOUT、図は AGENTIC）\\事前に取り出した結果も、代わりとして置く}};
+\node[box, text width=6.04cm, minimum height=1.6cm] (d3) at (6.5,\ye)
+  {{\scriptsize Part 0}\\契約データ（すべて架空）\\{\scriptsize 代理店・担当者・顧客・契約・補償・入金・事故\\書類のメタデータ\\約款の文書マスタ（版と適用期間）}};
+\foreach \x/\d/\a in {\ca/d1/a1, \cb/d2/a2, \cc/d2/a3, \cd/d2/a4, \ce/d3/a5, \cf/d3/a6} {
+  \draw[arr] (\x,0 |- \d.north) -- (\x,0 |- \a.south);
+}
+% 書類の確認結果は、契約の保険期間とも突き合わせる（他の矢印と交差しないように折れ線で引く）
+\draw[arr] (\ce-1.25,0 |- d3.north) -- (\ce-1.25,-8.55) -- (\cd+0.9,-8.55) -- (\cd+0.9,0 |- a4.south);
+\end{tikzpicture}

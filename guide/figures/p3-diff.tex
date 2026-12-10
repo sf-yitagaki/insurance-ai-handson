@@ -1,0 +1,40 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  box/.default=16.3cm,
+  proc/.style={draw, line width=1.6pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  proc/.default=16.3cm,
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt}
+]
+\node[proc, anchor=north] (s1) at (0,0)
+  {\textbf{1　ページの組を作る}（3-2）\\
+   同じ商品の旧版と新版で、同じ page\_index のページを組にする\\（ICHI\_AUTO\_2601 と 2610、OVERSEAS\_2404 と 2607）};
+\node[proc, anchor=north] (s2) at (0,-1.9)
+  {\textbf{2　比べる前にそろえる}\\
+   本文から文書番号・組版用の管理番号・空白を正規表現で除く。そのうえで本文が違うページを残す};
+\node[box, anchor=north] (s3) at (0,-3.55)
+  {\textbf{3　差分のあるページ（KNOWLEDGE.YAKKAN\_DIFF）}\\検証時：1日自動車保険 24ページ、海外旅行保険 102ページ};
+\foreach \a/\b in {s1/s2, s2/s3} { \draw[arr] (\a) -- (\b); }
+
+% ---- 1日自動車保険の24ページの内訳 ----
+\node[font=\small\bfseries, anchor=north west] at (-8.5,-5.05) {1日自動車保険の24ページの内訳};
+\node[box=4.2cm, anchor=north west, minimum height=2.6cm] (k1) at (-8.5,-5.65)
+  {\textbf{本当の改定}\\[2pt]p.61・p.70\\行政書士法の条番号\\第1条の3 が第1条の4 に};
+\node[box=4.2cm, anchor=north west, minimum height=2.6cm] (k2) at (-3.85,-5.65)
+  {\textbf{表紙}\\[2pt]版の表題・日付が違う};
+\node[box=7.3cm, anchor=north west, minimum height=2.6cm] (k3) at (0.8,-5.65)
+  {\textbf{残りの約20ページ：AI の読み取りのゆらぎ}\\[2pt]
+   「ア」が「7」、「(3)」が「③」になる\\
+   ページ番号やページの一部を読み落とす\\
+   {\footnotesize 原本の PDF で全ページを比べて確認}};
+\node[box, anchor=north west] (ov) at (-8.5,-8.65)
+  {\textbf{海外旅行保険の102ページ}：改定が多く、条文が増えてページもずれるため、ページの比較では絞れない。\\
+   問い合わせに関わる携行品（p.47）と航空機遅延（p.73〜74）に絞って次へ進む};
+
+\node[proc, anchor=north] (s4) at (0,-10.35)
+  {\textbf{4　AI\_COMPLETE で要約する}（3-2b）　差分は「候補」。ゆらぎを改定と取り違えた要約も数ページ残る};
+\node[proc, anchor=north] (s5) at (0,-11.55)
+  {\textbf{5　人が原本で確かめたページだけ confirmed = TRUE にする}（3-2c）\\
+   確定は5行：1日自動車保険 p.61・70、海外旅行保険 p.47・73・74。Part 5 のエージェントはこの5行だけを使う};
+\draw[arr] (ov.south -| s4) -- (s4);
+\draw[arr] (s4) -- (s5);
+\end{tikzpicture}

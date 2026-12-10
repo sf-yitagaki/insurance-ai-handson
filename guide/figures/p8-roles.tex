@@ -1,0 +1,55 @@
+\begin{tikzpicture}[
+  box/.style={draw, line width=0.8pt, align=flush left, inner sep=6pt, fill=white, text width=#1, font=\small},
+  place/.style={draw, line width=1.6pt, align=flush left, inner sep=6pt, fill=white, text width=4.8cm, minimum height=4.3cm, font=\footnotesize, anchor=north},
+  src/.style={draw, line width=0.5pt, double, double distance=1.5pt, align=flush left, inner sep=5pt, fill=white, text width=4.8cm, font=\footnotesize, anchor=north},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  lab/.style={font=\footnotesize, fill=white, inner sep=1.5pt}
+]
+\def\xa{-5.6} \def\xb{0} \def\xc{5.6}
+
+% ---- エージェント ----
+\node[draw, line width=1.6pt, align=flush center, inner sep=6pt, fill=white, text width=15.9cm, font=\small] (ag) at (0,0)
+  {\textbf{エージェント}（Cortex Agent）：SQL を作る前に、3つの置き場所から必要なものを引く};
+\draw[line width=0.8pt] (ag.south) -- (0,-0.85);
+\draw[line width=0.8pt] (\xa,-0.85) -- (\xc,-0.85);
+\foreach \x in {\xa,\xb,\xc} { \draw[arr] (\x,-0.85) -- (\x,-1.2); }
+
+% ---- 置き場所 ----
+\node[place] (s) at (\xa,-1.2)
+  {{\small\textbf{Semantic View}}\\[3pt]\textbf{何を持つか}\\
+   表のつながり、列の意味、契約件数・保険料の合計などの基本の集計\\[4pt]
+   \textbf{誰が・どう作るか}\\
+   データの担当者が CREATE SEMANTIC VIEW で定義する（8-2）\\[4pt]
+   \textbf{いつ効くか}\\
+   作った直後から};
+\node[place] (b) at (\xb,-1.2)
+  {{\small\textbf{Business Ontology}}\\[3pt]\textbf{何を持つか}\\
+   会社で共有する言葉の意味（TERM）と計算式（METRIC）、同義語\\[4pt]
+   \textbf{誰が・どう作るか}\\
+   業務の担当者が下書きし、人が確かめて承認する（8-3）\\[4pt]
+   \textbf{いつ効くか}\\
+   承認後、検索への反映に最大6時間};
+\node[place] (c) at (\xc,-1.2)
+  {{\small\textbf{Cortex Sense}}\\[3pt]\textbf{何を持つか}\\
+   表の規則、集計の作法、よく使われる SQL の例、訂正（corrections）。紐づけたドメインの用語の定義も返す\\[4pt]
+   \textbf{誰が・どう作るか}\\
+   取り込む範囲（scope.yaml）を決めてビルドする。ずれは訂正で直す（8-4・8-5g）\\[4pt]
+   \textbf{いつ効くか}\\
+   ビルドに数時間。訂正は次の質問から};
+
+% ---- 元になるもの ----
+\node[src] (s0) at (\xa,-6.15) {SALES.CONTRACTS・SALES.CLAIMS\\（行アクセスポリシーで自分の代理店の行だけ）};
+\node[src] (b0) at (\xb,-6.15) {ちょいのり保険・挙績・損害率\\（営業推進部の定義）};
+\node[src] (c0) at (\xc,-6.15) {集計ルールの文書（context\_docs）\\先輩の集計 SQL（クエリ履歴）\\Semantic View・表・ドメイン};
+\draw[arr] (s0.north) -- (s.south);
+\draw[arr] (b0.north) -- (b.south);
+\draw[arr] (c0.north) -- (c.south);
+
+% ---- 当日の流れ ----
+\node[box=7.9cm, anchor=north west] at (-8.5,-7.8)
+  {\textbf{参加者が行うこと}（8-1〜8-4）\\
+   データとルールを見る → 段階1を画面で作る → 用語を登録・承認する → コンテキストを作ってビルドを始める};
+\node[box=7.9cm, anchor=north west] at (0.1,-7.8)
+  {\textbf{講師のデモで見ること}（8-5）\\
+   前日までに反映・ビルドしたアカウントで、3つのエージェントを評価と SQL の突き合わせで比べる。自分のアカウントは 8-6 で後日比べる};
+\end{tikzpicture}

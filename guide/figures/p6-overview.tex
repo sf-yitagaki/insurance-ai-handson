@@ -1,0 +1,33 @@
+\begin{tikzpicture}[
+  head/.style={draw, line width=1.6pt, align=flush center, inner sep=5pt, fill=white, text width=3.5cm, minimum height=1.4cm, font=\small, anchor=south},
+  arr/.style={-{Stealth[length=6pt,width=5pt]}, line width=0.8pt},
+  msg/.style={font=\footnotesize, fill=white, inner sep=2pt, align=flush center},
+  stepl/.style={font=\small\bfseries, anchor=east}
+]
+% 並び：AI Gateway ／ 外部アプリ ／ MCP Server ／ Cortex Agent（外部アプリを中央に置き、矢印が他の線を横切らないようにする）
+\def\G{-5.4} \def\A{-0.6} \def\M{3.6} \def\C{7.4}
+\node[head] (hg) at (\G,0) {\textbf{Cortex AI Gateway}\\/v1/messages\\claude-sonnet-4-6};
+\node[head] (ha) at (\A,0) {\textbf{外部 AI アプリ}\\この Notebook の\\Python（ChatApp）};
+\node[head] (hm) at (\M,0) {\textbf{MCP Server}\\POLICY\_INQUIRY\_MCP\\tools/call};
+\node[head, text width=3.0cm] (hc) at (\C,0) {\textbf{Cortex Agent}\\POLICY\_INQUIRY\_\\AGENT};
+\foreach \x in {\G,\A,\M,\C} { \draw[line width=0.8pt, dashed] (\x,0) -- (\x,-10.4); }
+
+% (1) モデルに考えさせる
+\node[stepl] at (-7.3,-0.8) {(1)};
+\draw[arr] (\A,-1.0) -- node[msg, above] {代理店の担当者の文章 ＋ ツールの定義（policy\_inquiry\_agent）} (\G,-1.0);
+\draw[arr] (\G,-2.0) -- node[msg, above] {tool\_use：「policy\_inquiry\_agent を呼ぶ」\\stop\_reason ＝ tool\_use} (\A,-2.0);
+
+% (2) ツールを呼ぶ
+\node[stepl] at (-7.3,-2.9) {(2)};
+\draw[arr] (\A,-3.1) -- node[msg, above] {tools/call\\text・thread\_id} (\M,-3.1);
+\draw[arr] (\M,-3.9) -- node[msg, above] {エージェントを実行} (\C,-3.9);
+\node[draw, line width=0.8pt, fill=white, align=flush center, font=\footnotesize, text width=2.7cm, anchor=north] at (\C,-4.2)
+  {振り分け\\担当契約の確認\\約款の版\\約款の検索\\（Part 5 と同じ）};
+\draw[arr] (\C,-6.5) -- node[msg, above] {回答} (\M,-6.5);
+\draw[arr] (\M,-7.2) -- node[msg, above] {SSE の最後のイベント\\回答・thread\_id・message\_id} (\A,-7.2);
+
+% (3) 返答を作らせる
+\node[stepl] at (-7.3,-8.1) {(3)};
+\draw[arr] (\A,-8.3) -- node[msg, above] {tool\_result（エージェントの回答）} (\G,-8.3);
+\draw[arr] (\G,-9.4) -- node[msg, above] {代理店への返答\\（ツールを呼ばない text だけの応答）} (\A,-9.4);
+\end{tikzpicture}

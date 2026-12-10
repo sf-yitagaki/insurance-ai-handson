@@ -1,0 +1,24 @@
+# Part 5 を SQL で実行する場合の評価の設定（2回目: VERSION$2 = 評価で見つけたずれを Response instruction の1行で直した版）
+# dataset ブロックを持たない。1回目（eval_v1_baseline.yaml）が作ったデータセットを使う。
+# 指標のブロックは1回目と同じにする（同じ物差しで比べるため）。
+
+evaluation:
+  agent_params:
+    agent_name: "TM_HANDSON.APP.POLICY_INQUIRY_AGENT"
+    agent_type: "CORTEX AGENT"
+    # 5-11 で画面から Publish した版（または SQL の代替セルで COMMIT した版）
+    agent_version: "VERSION$2"
+  run_params:
+    label: "v2_fixed"
+    description: "一般照会と緊急の連絡では証券番号を尋ねない、を足した版"
+  source_metadata:
+    type: "dataset"
+    dataset_name: "POLICY_INQUIRY_EVAL_SQL"
+
+metrics:
+  - name: "answer_correctness"
+    version: "v3"
+  - name: "logical_consistency"
+    version: "v3"
+  - name: "tool_selection_accuracy"
+    version: "v3"

@@ -1,0 +1,31 @@
+# Part 8 を SQL で実行する場合の評価の設定（段階1: Semantic View だけ）
+# 3つのエージェントを、同じデータセット AGENCY_SALES_EVAL_SQL・同じ指標で評価して比べる。
+# このファイルは dataset ブロックを持つので、START のたびにデータセットを作る。やり直すときは先に DROP DATASET IF EXISTS tm_handson.app.agency_sales_eval_sql; を実行する。
+# 画面（Snowsight の Evaluations タブ）で実行する場合、このファイルは使わない。
+
+dataset:
+  dataset_type: "CORTEX AGENT"
+  table_name: "TM_HANDSON.APP.AGENCY_SALES_EVAL_QUESTIONS"
+  dataset_name: "AGENCY_SALES_EVAL_SQL"
+  column_mapping:
+    query_text: "INPUT_QUERY"
+    ground_truth: "GROUND_TRUTH"
+
+evaluation:
+  agent_params:
+    agent_name: "TM_HANDSON.APP.AGENCY_SALES_AGENT_SV"
+    agent_type: "CORTEX AGENT"
+    agent_version: "VERSION$1"
+  run_params:
+    label: "p8_1_sv"
+    description: "Semantic View だけ"
+  source_metadata:
+    type: "dataset"
+    dataset_name: "AGENCY_SALES_EVAL_SQL"
+
+metrics:
+  # 正しい数値を答えたか（ground_truth_output に正解の値と、集計の条件を書いてある）
+  - name: "answer_correctness"
+    version: "v3"
+  - name: "logical_consistency"
+    version: "v3"
