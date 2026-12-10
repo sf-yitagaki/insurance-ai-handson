@@ -53,7 +53,7 @@ Part 0 では環境だけを用意します。約款の全文抽出など AI 関
 **Part 1 以降（Notebook）**
 
 2. 左のメニューの **ワークスペース** を開き、上の **＋**（ワークスペースを作成）から **Gitワークスペース** を選び、このリポジトリの URL と、API 統合に `TM_HANDSON_GIT_API`（Part 0 で作ったもの）を入れる
-3. `01`〜`05`、`07`、`08` の Notebook を順に開き、右上で Notebook のサービスに接続して、説明を読みながら1セルずつ実行する（`07` は `05` のあと、`08` は `07` のあと。`06` はオプション）。画面で作る手順は、Notebook の Markdown セルの手順に従い、貼り付けるテキストは `data/gui/` にある（同じものを作る SQL のセルも「（画面で作らない場合）」として残してある）（各節の SQL の前に「図解」のセルがある）
+3. `01`〜`05`、`07`、`08` の Notebook を順に開き、右上で Notebook のサービスに接続して、説明を読みながら1セルずつ実行する（`07` は `05` のあと、`08` は `07` のあと。`06` はオプション）。画面で作る手順は、Notebook の Markdown セルの手順に従い、貼り付けるテキストは Part ごとに `data/gui/p2.txt`〜`p8.txt` の1ファイルにまとめてある（手順の順に【見出し】を付けて並べてある）（同じものを作る SQL のセルも「（画面で作らない場合）」として残してある）（各節の SQL の前に「図解」のセルがある）
 4. （オプション）`06` では、6-3 のあとに Notebook のサービスに外部アクセス統合 `TM_HANDSON_SELF_API_EAI` を付けてから、6-4 以降を実行する
 
 ## ファイル
@@ -96,7 +96,7 @@ Part 0 では環境だけを用意します。約款の全文抽出など AI 関
 | `data/images/` | Notebook で表示する書類の画像（請求書のスキャン、Part 7 の資料） |
 | `data/eval/` | 評価の設定ファイル（Part 5 の1回目 `eval_v1_baseline.yaml`・2回目 `eval_v2_fixed.yaml`、Part 8 の3段階 `eval_p8_sv.yaml`・`eval_p8_bon.yaml`・`eval_p8_sense.yaml`）。Part 0（`00_setup.sql`）でステージ `@tm_handson.app.eval_config` に置く |
 | `data/context/` | Part 8 の営業推進部の集計ルール（`agency_reporting_rules.md`。テスト契約・取下げの扱い、月の数え方）。Part 0 でステージ `@tm_handson.sales.context_docs` に置き、Cortex Sense が読む |
-| `data/gui/` | 画面の手順で貼り付けるテキスト（Part 2・3・4・5・8。Notebook の手順と、SQL のセルの定義と同じ文字列。生成時に一致を確かめる） |
+| `data/gui/` | 画面の手順で貼り付けるテキスト。Part ごとに1ファイル（`p2.txt`・`p3.txt`・`p4.txt`・`p5.txt`・`p8.txt`）で、【見出し】の次の行から次の見出しの前までが1つの欄。Notebook の手順と、SQL のセルの定義と同じ文字列（生成時に一致を確かめる） |
 | `data/prebuilt/` | 各 Part の抽出を省略したときの代わりの結果（1行1 JSON）。約款のページ（612行）と図（13個）、用語の候補（53語）（以上 Part 3）、事故写真の所見と確認結果の見本（Part 2-B）。改定箇所の見本（5行）は、Part 3-2c で原本で確かめた改定を確定するときに使う。Part 0 でステージ `@tm_handson.shared.prebuilt` に置き、表にするのは使う Part の中（3-1b・3-1d・3-5 を省略したときは貼り付ける SQL を用意。2-C・3-2c・7-1 はセルの中で読む） |
 | `data/skills/` | エージェントのスキル。Part 5 の業務フロー（`individual-policy-inquiry/SKILL.md`）と、Part 7 の PowerPoint にロゴを入れるスキル（`accident-report-deck/`：SKILL.md・ロゴ画像・配置用の `tm_deck.py`） |
 | `notebooks/figures/` | Notebook の図解セルが表示する図（PNG） |

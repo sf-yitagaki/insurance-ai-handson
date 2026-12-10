@@ -149,10 +149,10 @@ SELECT AI_EXTRACT(
 2. **ステージから追加** を選ぶ。**データソースを選択** で、データベース `TM_HANDSON`・スキーマ `SHARED`・ステージ `DOCS` を選ぶ
 3. **ファイルを選択** で、**ファイルを検索...** に `overseas_claim_scan` と入れて絞り込み、ファイル名の左のチェックを付ける。**ウェアハウス** に `HANDSON_WH` を選び、**プレイグラウンドを開く** を選ぶ
 4. **抽出** タブの下の入力欄で **質問する** が選ばれていることを確かめ、次の **キー** と **質問** を貼り付けて **プロンプトを追加** を選ぶ。2つ目のキーと質問も同じように足す
-{paste("キー（1つ目）", "p2/playground_key_1.txt")}
-{paste("質問（1つ目）", "p2/playground_question_1.txt")}
-{paste("キー（2つ目）", "p2/playground_key_2.txt")}
-{paste("質問（2つ目）", "p2/playground_question_2.txt")}
+{paste("キー（1つ目）", "p2", "2-2c キー（1つ目）")}
+{paste("質問（1つ目）", "p2", "2-2c 質問（1つ目）")}
+{paste("キー（2つ目）", "p2", "2-2c キー（2つ目）")}
+{paste("質問（2つ目）", "p2", "2-2c 質問（2つ目）")}
 {shot("p2-2c-1", "抽出タブでキーと質問を入れたところ（右に書類が表示される）")}
 {shot("p2-2c-2", "取り出した結果（claimant_name に「安心 太郎」）")}
 5. 結果を確かめたら、右上の **ワークスペースで開く** を選ぶと、同じ取り出しの SQL がワークスペースに開きます（ステージから入れた書類のときだけ）。**コードスニペット** でも SQL を見られます
@@ -244,7 +244,7 @@ FROM TABLE(FLATTEN(input => PARSE_JSON(SNOWFLAKE.CORTEX.SEARCH_PREVIEW(
 2. **検索サービス** タブで、**ベーステーブル** の検索可能な列（`CHUNK`）と属性の列（`VERSION_ID`・`PRODUCT_CODE`・`CHUNK_TYPE`）、右の **サービス詳細** のウェアハウス・ターゲットラグ・埋め込みモデル（`snowflake-arctic-embed-l-v2.0`）が、3-3b の SQL と同じになっていることを見る
 {shot("p3-3c-1", "Cortex検索の詳細画面（検索サービス タブ）")}
 3. 右上の **プレイグラウンド** を選び、検索欄に次の文を貼り付けて検索する。右の **設定** の **フィルター** で **条件を追加** を選ぶと、`VERSION_ID` などで絞り込めます（3-4 と同じことを画面で試せる）
-{paste("検索する文", "p3/search_query.txt")}
+{paste("検索する文", "p3", "3-3c 検索する文")}
 {shot("p3-3c-2", "プレイグラウンドで検索したところ（右の設定で、制限・列・フィルターを変えられる）")}
 > 一覧の右上の **作成** から、画面でも同じサービスを作れます。このハンズオンでは、埋め込みモデルと元のデータ（版の情報つきのチャンク）を 3-3b の SQL でそろえて作ります。埋め込みモデルが変わると、3-4c の検索の順位が検証の値と変わります。
 """),
@@ -261,10 +261,10 @@ def part4() -> None:
     nb = load("04_part4_semantic.ipynb")
     # 画面に貼るテキストが、4-2c の SQL のエージェント定義と食い違っていないことを確かめる
     agent_sql = next(src(c) for c in nb["cells"] if "CREATE OR REPLACE AGENT tm_handson.core.policy_analytics_agent" in src(c))
-    for rel in ["p4/agent_tool_description.txt", "p4/agent_response.txt"]:
-        assert gui_text(rel) in agent_sql, f"{rel} が 04 の 4-2c と一致しない"
-    for line in gui_text("p4/agent_orchestration.txt").splitlines():
-        assert line in agent_sql, f"p4/agent_orchestration.txt の「{line[:20]}」が 04 の 4-2c と一致しない"
+    for label in ["4-2c ツールの説明", "4-2c 応答手順"]:
+        assert gui_text("p4", label) in agent_sql, f"p4.txt の【{label}】が 04 の 4-2c と一致しない"
+    for line in gui_text("p4", "4-2c オーケストレーション手順").splitlines():
+        assert line in agent_sql, f"p4.txt の【4-2c オーケストレーション手順】の「{line[:20]}」が 04 の 4-2c と一致しない"
     replace(nb, "Part 4 データに意味を与える",
             "# Part 4 データに意味を与える（Semantic View。Business Ontology はオプション）",
             "# Part 4 データに意味を与える（Semantic View。Business Ontology は Part 8）")
@@ -316,16 +316,16 @@ SELECT * FROM SEMANTIC_VIEW(tm_handson.core.policy_service_sv METRICS policies.p
 
 1. 左のメニューで **AI » Agent Studio** を開き、右上の **エージェントを作成** を選ぶ
 2. **データベースとスキーマ** の一覧で `TM_HANDSON` を選び、右に出るスキーマの一覧で `CORE` を選ぶ（一覧は Esc で閉じる）。次の2つを貼り付けて **エージェントを作成** を選ぶ（**表示名** にはオブジェクト名が自動で入るので、消してから貼り付ける）
-{paste("エージェントオブジェクト名", "p4/agent_object_name.txt")}
-{paste("表示名", "p4/agent_display_name.txt")}
+{paste("エージェントオブジェクト名", "p4", "4-2c エージェントオブジェクト名")}
+{paste("表示名", "p4", "4-2c 表示名")}
 {shot("p4-2c-1", "エージェントを作成の画面")}
 3. 作成後の画面で **構成** タブを開き、**ツール** を選ぶ。「構造化データのクエリ」の **セマンティックビューを追加 » セマンティックモデルを追加** を選ぶ。「ツールを追加：Cortexアナリスト」の画面で、データベース `TM_HANDSON`・スキーマ `CORE` の `POLICY_SERVICE_SV` を選び、次の2つを貼り付ける。**ウェアハウス** は **カスタム** で `HANDSON_WH`、**クエリタイムアウト** に `60` を入れて **追加** を選ぶ
-{paste("名前", "p4/agent_tool_name.txt")}
-{paste("説明", "p4/agent_tool_description.txt")}
+{paste("名前", "p4", "4-2c ツールの名前")}
+{paste("説明", "p4", "4-2c ツールの説明")}
 {shot("p4-2c-2", "セマンティックビューのツールを足したあとのツールの画面")}
 4. **手順** を選び、次の2つを貼り付けて、右上の **保存** を選ぶ
-{paste("オーケストレーション手順", "p4/agent_orchestration.txt")}
-{paste("応答手順", "p4/agent_response.txt")}
+{paste("オーケストレーション手順", "p4", "4-2c オーケストレーション手順")}
+{paste("応答手順", "p4", "4-2c 応答手順")}
 {shot("p4-2c-3", "手順（オーケストレーション手順・応答手順）の画面")}
 5. 右上の **公開** を選ぶ（**保存** は下書きの保存。SQL（DATA_AGENT_RUN）から使うのは公開した版）
 

@@ -19,14 +19,18 @@ SQL_DIR = ROOT / "setup"
 GUI_DIR = ROOT / "data" / "gui"            # 画面に貼り付けるテキスト（正本）
 
 
-def gui_text(rel: str) -> str:
-    """画面に貼り付けるテキスト（data/gui/ のファイル）を読む"""
-    return (GUI_DIR / rel).read_text(encoding="utf-8").strip("\n")
+def gui_text(part: str, label: str) -> str:
+    """画面に貼り付けるテキストを読む。data/gui/<part>.txt の【label】の次の行から、次の【 】の前の行まで"""
+    text = (GUI_DIR / f"{part}.txt").read_text(encoding="utf-8")
+    blocks = re.split(r"^【(.+)】$", text, flags=re.M)   # [前書き, 見出し, 本文, 見出し, 本文, ...]
+    found = {blocks[i]: blocks[i + 1].strip("\n") for i in range(1, len(blocks), 2)}
+    assert label in found, f"data/gui/{part}.txt に【{label}】がない"
+    return found[label]
 
 
-def paste(field: str, rel: str) -> str:
+def paste(field: str, part: str, label: str) -> str:
     """画面の欄の名前と、そこに貼り付けるテキストのコードブロック（Markdown）"""
-    return f"**{field}** に貼り付ける（`data/gui/{rel}`）\n\n```text\n{gui_text(rel)}\n```\n"
+    return f"**{field}** に貼り付ける（`data/gui/{part}.txt` の【{label}】）\n\n```text\n{gui_text(part, label)}\n```\n"
 
 
 def shot(name: str, caption: str) -> str:
@@ -1665,21 +1669,21 @@ FIX_RULE = "一般照会・他の商品の照会・緊急で人につなぐ連�
 MINI_AGENT_SQL = f"""
 CREATE OR REPLACE AGENT tm_handson.app.yakkan_only_agent
   COMMENT = '約款の検索だけを持つ練習用のエージェント（ハンズオン Part 5-5a）'
-  PROFILE = '{{"display_name": "{gui_text('p5/mini_agent_display_name.txt')}"}}'
+  PROFILE = '{{"display_name": "{gui_text('p5', '5-5a 表示名')}"}}'
   FROM SPECIFICATION
   $$
   models:
     orchestration: auto
   instructions:
     response: |
-      {gui_text('p5/mini_agent_response.txt')}
+      {gui_text('p5', '5-5a 応答手順')}
   tools:
     - tool_spec:
         type: cortex_search
-        name: {gui_text('p5/mini_agent_tool_name.txt')}
-        description: "{gui_text('p5/mini_agent_tool_description.txt')}"
+        name: {gui_text('p5', '5-5a ツールの名前')}
+        description: "{gui_text('p5', '5-5a ツールの説明')}"
   tool_resources:
-    {gui_text('p5/mini_agent_tool_name.txt')}:
+    {gui_text('p5', '5-5a ツールの名前')}:
       search_service: TM_HANDSON.KNOWLEDGE.YAKKAN_SEARCH
       max_results: 5
       title_column: TITLE
@@ -1692,7 +1696,7 @@ SELECT TRY_PARSE_JSON(
   SNOWFLAKE.CORTEX.DATA_AGENT_RUN(
     'tm_handson.app.yakkan_only_agent',
     $${{"messages": [{{"role": "user", "content": [{{"type": "text",
-       "text": "{gui_text('p5/mini_agent_question.txt')}"}}]}}]}}$$
+       "text": "{gui_text('p5', '5-5a プレビューで聞く質問')}"}}]}}]}}$$
   )
 ):content AS content;
 """
@@ -1914,20 +1918,20 @@ print(open("../data/skills/individual-policy-inquiry/SKILL.md", encoding="utf-8"
 1. 左のメニューで **AI » Agent Studio** を開き、右上の **エージェントを作成** を選ぶ
 2. **データベースとスキーマ** の一覧で `TM_HANDSON` を選び、右に出るスキーマの一覧で `APP` を選ぶ（一覧は Esc で閉じる）
 3. 次の2つを貼り付けて、**エージェントを作成** を選ぶ。**エージェントオブジェクト名** を入れると、**表示名** に同じ文字が自動で入ります。表示名の欄の文字を消してから貼り付けてください
-{paste("エージェントオブジェクト名", "p5/mini_agent_object_name.txt")}
-{paste("表示名", "p5/mini_agent_display_name.txt")}
+{paste("エージェントオブジェクト名", "p5", "5-5a エージェントオブジェクト名")}
+{paste("表示名", "p5", "5-5a 表示名")}
 {shot("p5-5a-1", "エージェントを作成の画面")}
 4. 作成後の画面に「CoCo でエージェントを準備する」の案内が出ます。ここでは使わないので、**構成** タブを開く。**ツール** を選び、「ドキュメントと非構造化データを検索」の **検索サービスを追加 » 検索サービスを追加** を選ぶ
 5. **データベース** に `TM_HANDSON`、**検索サービス** に `TM_HANDSON.KNOWLEDGE.YAKKAN_SEARCH` を選び、次の2つを貼り付ける
-{paste("名前", "p5/mini_agent_tool_name.txt")}
-{paste("説明", "p5/mini_agent_tool_description.txt")}
+{paste("名前", "p5", "5-5a ツールの名前")}
+{paste("説明", "p5", "5-5a ツールの説明")}
 {shot("p5-5a-2", "ツールを追加：Cortex 検索の画面")}
 6. 下の **高度な構成** で、**最大結果** を `5`、**ID 列** を `RELATIVE_PATH`、**タイトル列** を `TITLE` にして、**追加** を選ぶ
 7. **手順** を選び、**応答手順** に次の1つを貼り付けて、右上の **保存** を選ぶ
-{paste("応答手順", "p5/mini_agent_response.txt")}
+{paste("応答手順", "p5", "5-5a 応答手順")}
 {shot("p5-5a-3", "手順（応答手順）の画面")}
 8. **プレビュー** タブで、次の質問をする
-{paste("質問", "p5/mini_agent_question.txt")}
+{paste("質問", "p5", "5-5a プレビューで聞く質問")}
 {shot("p5-5a-4", "プレビューの回答（回答の下に、使った約款が「ソース」として並ぶ。件数は実行ごとに変わる）")}
 > 画面で作ると、**コード実行ツール**（code_execution）が既定で入ります。このまま進めて問題ありません（SQL で作る場合は入れていません）。**保存** は下書き（画面の表示は「ドラフト」）の保存で、プレビューは下書きで動きます。CoWork や SQL から使う版にするには **公開** が要ります（5-11）。
 
@@ -3366,10 +3370,10 @@ def part8() -> None:
         key = sec.strip().splitlines()[0].lstrip("- ").split(" ")[0]
         sections[key] = sec.strip()
     # 画面に貼るテキストと、SQL の代替セルのエージェント定義が食い違っていないことを確かめる
-    for rel in ["p8/agent_sv_orchestration.txt", "p8/agent_sv_response.txt", "p8/agent_sv_tool_description.txt"]:
-        assert gui_text(rel) in sections["8-2b"], f"{rel} が 08_context.sql の 8-2b と一致しない"
-    for rel in ["p8/bon_choinori_description.txt"]:
-        assert gui_text(rel) in sections["8-3b"], f"{rel} が 08_context.sql の 8-3b と一致しない"
+    for label in ["8-2b オーケストレーション手順", "8-2b 応答手順", "8-2b ツールの説明"]:
+        assert gui_text("p8", label) in sections["8-2b"], f"p8.txt の【{label}】が 08_context.sql の 8-2b と一致しない"
+    for label in ["8-3b 用語の説明"]:
+        assert gui_text("p8", label) in sections["8-3b"], f"p8.txt の【{label}】が 08_context.sql の 8-3b と一致しない"
     from sense_context import SCOPE_TEMPLATE
 
     nb = Notebook()
@@ -3472,18 +3476,18 @@ SELECT * FROM SEMANTIC_VIEW(
 1. 左のメニューで **AI » Agent Studio** を開き、右上の **エージェントを作成** を選ぶ
 2. **データベースとスキーマ** に `TM_HANDSON`・`APP` を選び、次の2つを貼り付けて **エージェントを作成** を選ぶ（表示名にはオブジェクト名が自動で入るので、消してから貼り付ける。Part 5-5a と同じ）
 
-{paste("エージェントオブジェクト名", "p8/agent_sv_object_name.txt")}
-{paste("表示名", "p8/agent_sv_display_name.txt")}
+{paste("エージェントオブジェクト名", "p8", "8-2b エージェントオブジェクト名")}
+{paste("表示名", "p8", "8-2b 表示名")}
 {shot("p8-2b-1", "エージェントを作成の画面")}
 3. **構成** タブの **ツール** で、「構造化データのクエリ」の **セマンティックビューを追加 » セマンティックモデルを追加** を選ぶ。「ツールを追加：Cortexアナリスト」の画面で、データベース `TM_HANDSON`・スキーマ `SALES` の `AGENCY_SALES_SV` を選び、次の2つを貼り付ける。**ウェアハウス** は **カスタム** で `HANDSON_WH`、**クエリタイムアウト** に `60` を入れて **追加** を選ぶ
 
-{paste("名前", "p8/agent_sv_tool_name.txt")}
-{paste("説明", "p8/agent_sv_tool_description.txt")}
+{paste("名前", "p8", "8-2b ツールの名前")}
+{paste("説明", "p8", "8-2b ツールの説明")}
 {shot("p8-2b-2", "セマンティックビューのツールを足したあとのツールの画面")}
 4. **手順** を選び、次の2つを貼り付けて、右上の **保存** を選ぶ
 
-{paste("オーケストレーション手順", "p8/agent_sv_orchestration.txt")}
-{paste("応答手順", "p8/agent_sv_response.txt")}
+{paste("オーケストレーション手順", "p8", "8-2b オーケストレーション手順")}
+{paste("応答手順", "p8", "8-2b 応答手順")}
 {shot("p8-2b-3", "手順（オーケストレーション手順・応答手順）の画面")}
 5. 右上の **公開** を選ぶ（公開した版が、SQL（DATA_AGENT_RUN）や評価で使われる）
 
@@ -3546,11 +3550,11 @@ FROM TABLE(FLATTEN(input => PARSE_JSON(SYSTEM$GET_ONTOLOGY_SUMMARY()):domains)) 
 2. 右上の **オントロジーを生成** の横の **∨**（その他のオントロジーアクション）から **ノードを作成** を選ぶ
 3. **ドメイン** に `agency_sales`、**ノードタイプ** に **規約**（既定）を選び、次の2つを貼り付ける
 
-{paste("ノード名", "p8/bon_choinori_name.txt")}
-{paste("説明", "p8/bon_choinori_description.txt")}
+{paste("ノード名", "p8", "8-3b ノード名")}
+{paste("説明", "p8", "8-3b 用語の説明")}
 4. **同義語** に、次の2つを1つずつ貼り付けて、そのつど **追加** を選ぶ
 
-{paste("同義語（1行ずつ）", "p8/bon_choinori_synonyms.txt")}
+{paste("同義語（1行ずつ）", "p8", "8-3b 同義語（1行ずつ追加する）")}
 5. **ドラフトとして保存** を選ぶ（8-3d で、SQL で作る2つと一緒に承認する）
 {shot("p8-3b-1", "ビジネスオントロジーの「ノードを作成」の画面")}
 > 画面のノードタイプの「規約」は、SQL の `TERM`（用語）に当たります。ほかに「メトリック」（`METRIC`）「エンティティ」「ポリシー」「ディメンション」「手段」があります。**ノードを作成** を選ぶと下書きを経ずに作られると考えられますが、このハンズオンでは「下書き→人が確かめて承認」の流れを体験するため、**ドラフトとして保存** を使います。
