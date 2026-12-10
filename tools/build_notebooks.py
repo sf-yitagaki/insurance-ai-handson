@@ -1879,15 +1879,15 @@ CALL tm_handson.app.get_policy_detail('A1D-261125-0001');
     nb.sql("5-3c 担当契約の場合", CONTEXT + """
 CALL tm_handson.app.get_policy_detail('A1D-261103-0001');
 """)
-    nb.md("5-3b の説明", """
+    nb.md("5-3 の確認ポイント", """
 **期待結果**: 1つ目は `authorized: false`（AG002 の契約は、行アクセスポリシーで自分には見えない）。2つ目は `policyholder: 安心 太郎`、`yakkan_version_id: ICHI_AUTO_2610`、補償は名称（法律相談費用補償特約など）、`document_checks` に写真の確認結果3件。
 
 > 担当外の契約と、存在しない契約は、同じ応答にしています。区別すると、他の代理店の契約があるかどうかが分かってしまうためです。本番では、代理店と担当者の対応を、人事・代理店管理のシステムから連携して持ちます。
 
-## 5-3b 約款の版の照会プロシージャ
+## 5-3d 約款の版の照会プロシージャ
 契約がない質問（「来年の旅行なら？」）や始期日が分からない一般照会でも、エージェントが版を決めて約款を検索できるようにします。改定箇所は Part 3 で**確定した（confirmed）ものだけ**を返します。
 """)
-    nb.guide(5, "5-3b")
+    nb.guide(5, "5-3d")
     nb.sql("5-3d 版の照会プロシージャ", CONTEXT + versions_sql)
     nb.sql("5-3e 版の照会を試す", CONTEXT + """
 CALL tm_handson.app.get_yakkan_versions('OVERSEAS_TRAVEL', '2027-08-01');
@@ -2073,10 +2073,6 @@ Business Ontology の用語検索ツールを足したエージェントを、�
     nb.sql("5-10a 評価の実行ユーザーを代理店の担当者として登録する（画面・SQL のどちらで評価する場合も、評価の前に1回）", CONTEXT + EVAL_AGENCY_USER_SQL)
     nb.md("5-10a の説明", """
 **なぜ必要か**: 評価では、Snowflake がエージェントを動かし、ツール（プロシージャ）はユーザー **`SYSTEM`** として実行されます（2026-12-09 の検証で、クエリ履歴の user_name が SYSTEM だった）。代理店の確認はログインユーザー（`CURRENT_USER()`）で行うため、登録しないと、担当契約も「担当外」になり、契約を照会する質問がすべて 0点になります。
-
-> 公式ドキュメントの評価の制約には、「セッション属性や変数に依存する行アクセスポリシーを使うエージェントは、評価で本番と同じ結果にならない」とあります。この演習の行アクセスポリシーはセッション属性ではなく `CURRENT_USER()` を使いますが、評価の中のツールが `SYSTEM` で動くことは公式ドキュメントに書かれた仕様ではなく、2026-12-09 の検証で見た振る舞いです。`SYSTEM` の登録は、この演習で評価を動かすための回避策です。本番で評価するときは、行アクセスポリシーに依存しない評価用のデータか評価用のエージェントを用意し、代理店ごとの絞り込みは評価とは別に確かめます。
-
-> 本番では、評価専用の代理店（テスト用の契約だけを持つ代理店）に登録するのが安全です。このハンズオンでは、AG001 の演習データだけなので、AG001 に登録します。
 """)
     nb.md("5-10 の画面の手順", f"""
 **手順（画面）**
@@ -2113,11 +2109,18 @@ CALL EXECUTE_AI_EVALUATION('STATUS', OBJECT_CONSTRUCT('run_name', 'v1_baseline')
 """)
     nb.md("5-10d の説明", """
 評価が終わったら、画面では一覧の実行名を開いて、点の低い質問を選び、ジャッジの説明とツールの呼び出し（トレース）を見ます。一覧には、実行ごとに AC（answer_correctness）・LC（logical_consistency）・TSA（tool_selection_accuracy）の平均が並びます。次のセルは同じものを SQL で見る方法です。`GET_AI_EVALUATION_DATA` は、実行ごとに「質問 × 指標」の1行で、スコアとジャッジの説明を返します（公式ドキュメント）。
+
+ジャッジの説明は英語で、表では途中で切れます。次のセルでは、answer_correctness の説明に日本語訳の列（`EXPLANATION_JA`。`AI_TRANSLATE` で訳したもの）を付けています。全文はセルを選ぶと右側に表示されます。
+
+> 評価の実行は、評価した時点のエージェントに付きます。評価のあとに 5-5 のセル（`CREATE OR REPLACE AGENT`）でエージェントを作り直すと、それまでの実行は読めなくなり、次のセルが `Run Object: 'v1_baseline' does not exists for Object: 'POLICY_INQUIRY_AGENT'` のようなエラーになります（2026-12-10 の検証）。作り直したら、5-10 から評価をやり直してください。5-11 のように版を足して直す場合（`ALTER AGENT`・`COMMIT`）は、それまでの実行は残ります。
 """)
     nb.sql("5-10d 点の低い質問と、ジャッジの説明を見る", CONTEXT + """
 SELECT q.ground_truth:test_id::STRING          AS test_id,
        r.metric_name,
        ROUND(r.eval_agg_score, 2)              AS score,
+       -- 説明は英語なので、answer_correctness の説明だけ日本語に訳す（tool_selection_accuracy は一致・追加のツール名の一覧なので訳さない）
+       IFF(r.metric_name = 'answer_correctness',
+           AI_TRANSLATE(r.metric_calls[0]:explanation::STRING, 'en', 'ja'), NULL) AS explanation_ja,
        r.metric_calls[0]:explanation::STRING   AS explanation
 FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_EVALUATION_DATA(
        'TM_HANDSON', 'APP', 'POLICY_INQUIRY_AGENT', 'CORTEX AGENT', 'v1_baseline')) r
@@ -2128,9 +2131,11 @@ ORDER BY r.metric_name, score;
     nb.md("5-11 の説明", f"""
 **確認ポイント（2026-12-09 の検証）**: answer_correctness の平均は 0.85。**契約を照会しなくてよい質問（一般照会・他の商品・緊急の連絡）で、証券番号を尋ねる（または、それに触れる）**ずれが3問に出ました。T1（一般照会）0.67「回答の最後に『証券番号をお知らせください』と記載しており、期待される回答の条件に反している」、T6（他の商品）0.33「ほかの窓口に問い合わせるときに証券番号を伝えるよう勧めている」、T7（緊急の連絡）0.67「電話のときに伝える情報として証券番号を挙げている」。以前（お客様が直接相談してくる想定）の検証でも、同じ種類のずれ（本人確認の情報を尋ねる）が出ていました。
 
+2026-12-10 の再実行でも、同じ3問が 0.67 でした。どれも回答の結びで証券番号を尋ねています。T1「実際に事故が起きている場合は証券番号をお知らせください」、T6「（1日自動車保険・海外旅行保険のご質問なら）証券番号を添えてお知らせください」、T7「落ち着かれましたら、証券番号を教えていただければ契約の内容を確認いたします」。点の値は実行ごとに揺れますが、ずれの種類は同じです。
+
 スキルには「一般照会は契約を照会せず、証券番号も尋ねない」と書いてあります。それでも、回答の締めくくりや、ほかの窓口への案内で証券番号に触れてしまう、というずれです。手で1問ずつ見ていると見落としやすい点を、評価のジャッジが見つけてくれました。自分の実行で、どの質問にこのずれが出たかを、ジャッジの説明で確かめてください（出なかった場合も、5-11 の1行は足して進めます）。
 
-> ほかに、tool_selection_accuracy が下がる質問もあります（期待より多く約款を検索した、など）。期待値が実態に合っていない場合は、データセットの方を直します。評価データセットも、エージェントと一緒に育てるものです。
+> ほかに、tool_selection_accuracy が下がる質問もあります（期待より多く約款を検索した、など。12/10 の再実行では T1・T4 が `yakkan_search` を2回呼んで 0.75。期待は1回で、3 ÷ 4 になる）。期待値が実態に合っていない場合は、データセットの方を直します。評価データセットも、エージェントと一緒に育てるものです。
 
 ## 5-11 見つかったずれを直して公開する（画面）
 
@@ -2169,6 +2174,8 @@ SHOW VERSIONS IN AGENT tm_handson.app.policy_inquiry_agent;
 
 1. **評価** タブで **評価実行を開始 » 手動で評価を実行** を選び、**名前** に `v2_fixed`、**エージェントのバージョン** に `バージョン 2` を選ぶ
 2. **データセットを選択** で **既存のデータセット** を選び、`TM_HANDSON.APP` の `POLICY_INQUIRY_EVAL` を選んで、5-10 と同じ3つの指標で作成する
+
+   > 5-10 を SQL のセル（5-10b）で実行した場合、データセットは `POLICY_INQUIRY_EVAL_SQL` です（`POLICY_INQUIRY_EVAL` はできていない）。このデータセットの列名は `QUERY_TEXT`（質問）と `EXPECTED_TOOLS`（期待される振る舞い）です。SQL でデータセットを作ると、元の表の `INPUT_QUERY`・`GROUND_TRUTH` がこの名前に置き換わります。`EXPECTED_TOOLS` の中身は `GROUND_TRUTH` と同じ JSON（`ground_truth_output` と `ground_truth_invocations`）なので、メトリックの画面では入力の列に `QUERY_TEXT`、Answer correctness と Tool selection accuracy の正解の列に `EXPECTED_TOOLS` を選びます
 3. 終わったら、一覧で `v1_baseline` と `v2_fixed` の左の印を選んで **比較** を選び、スコアが変わった質問を見る
 
 画面が使えない場合は、次の2つのセルで SQL から実行します。
@@ -2193,7 +2200,8 @@ WITH runs AS (
   SELECT 'v2_fixed', r.*
   FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_EVALUATION_DATA(
     'TM_HANDSON', 'APP', 'POLICY_INQUIRY_AGENT', 'CORTEX AGENT', 'v2_fixed')) r
-)
+),
+scores AS (
 SELECT
   q.ground_truth:test_id::STRING                                             AS test_id,
   r.metric_name,
@@ -2203,7 +2211,14 @@ SELECT
 FROM runs r
 JOIN tm_handson.app.agent_eval_questions q ON q.input_query = r.input
 GROUP BY test_id, r.metric_name
-ORDER BY r.metric_name, test_id;
+)
+-- スコアが変わった answer_correctness の行だけ、2回目の説明を日本語に訳す
+SELECT test_id, metric_name, v1_score, v2_score,
+       IFF(metric_name = 'answer_correctness' AND v1_score IS DISTINCT FROM v2_score,
+           AI_TRANSLATE(v2_explanation, 'en', 'ja'), NULL) AS v2_explanation_ja,
+       v2_explanation
+FROM scores
+ORDER BY metric_name, test_id;
 """)
     nb.md("5-12 の確認ポイント", """
 **確認ポイント（2026-12-09 の検証）**
@@ -3685,15 +3700,57 @@ Part 5 と同じ Cortex Agent evaluations で、3つのエージェントに同�
 2. **名前** に `p8_1_sv`。**テーブルから新しいデータセットを作成** で、ソーステーブルに `TM_HANDSON.APP` の `AGENCY_SALES_EVAL_QUESTIONS`、新しいデータセットの場所に `TM_HANDSON.APP`、データセットの名前に `AGENCY_SALES_EVAL`
 3. 入力の列に `INPUT_QUERY`、正解の列に `GROUND_TRUTH` を選び、**Answer correctness** を有効にして作成する
 4. `代理店実績（2 SV＋BON）`・`代理店実績（3 SV＋BON＋Sense）` でも、**既存のデータセット** の `AGENCY_SALES_EVAL` を選んで、`p8_2_bon`・`p8_3_sense` を実行する
+
+   > 段階1を SQL（8-6）で評価した場合、データセットは `AGENCY_SALES_EVAL_SQL` で、列名は `QUERY_TEXT`（質問）と `EXPECTED_TOOLS`（期待される振る舞い。中身は `GROUND_TRUTH` と同じ JSON）です（Part 5-12 と同じ）
 5. 3つの結果を、質問ごとに並べる（次のセル）
 
 画面が使えない場合は、`data/eval/eval_p8_*.yaml` を使って SQL から実行できます（Part 5-10b と同じ形。8-6）。
+
+> 評価の実行は、評価した時点のエージェントに付きます。8-2b・8-5a・8-5b のセルでエージェントを作り直す（`CREATE OR REPLACE AGENT`）と、それまでの評価は読めなくなり、8-5e が `'p8_1_sv' does not exists for Object: 'AGENCY_SALES_AGENT_SV'` のようなエラーになります。作り直したら、評価もやり直してください。次のセル（8-5e0）で、いまのエージェントにある評価の実行を確かめられます。
+""")
+    nb.sql("8-5e0 3つのエージェントにある評価の実行を見る", CONTEXT + """
+-- いまのエージェントで実行した評価だけが出る（作り直す前の評価は出ない）。1つも出ないエージェントは、評価をやり直す
+SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
+       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
+       MIN(timestamp) AS started_at,
+       COUNT(*)       AS events
+FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SV', 'CORTEX AGENT'))
+WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
+GROUP BY agent_name, run_name
+UNION ALL
+SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
+       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
+       MIN(timestamp) AS started_at,
+       COUNT(*)       AS events
+FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_BON', 'CORTEX AGENT'))
+WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
+GROUP BY agent_name, run_name
+UNION ALL
+SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
+       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
+       MIN(timestamp) AS started_at,
+       COUNT(*)       AS events
+FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SENSE', 'CORTEX AGENT'))
+WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
+GROUP BY agent_name, run_name
+ORDER BY agent_name, started_at;
 """)
     nb.sql("8-5e 3つのエージェントの点を質問ごとに並べる", CONTEXT + """
--- 実行名。画面で評価した場合は p8_1_sv など、SQL（8-6）で評価した場合は p8_1_sv_sql などに変える
-SET run1 = 'p8_1_sv';
-SET run2 = 'p8_2_bon';
-SET run3 = 'p8_3_sense';
+-- 実行名は、各エージェントの最新の評価の実行を選ぶ（画面で評価した p8_1_sv も、SQL で評価した p8_1_sv_sql も同じ）
+-- 特定の実行を見たいときは、SET run1 = 'p8_1_sv'; のように書き換える
+SET run1 = (SELECT COALESCE(MAX_BY(record_attributes:"snow.ai.observability.run.name"::STRING, timestamp),
+                             '（AGENCY_SALES_AGENT_SV の評価がない）')
+            FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SV', 'CORTEX AGENT'))
+            WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL);
+SET run2 = (SELECT COALESCE(MAX_BY(record_attributes:"snow.ai.observability.run.name"::STRING, timestamp),
+                             '（AGENCY_SALES_AGENT_BON の評価がない）')
+            FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_BON', 'CORTEX AGENT'))
+            WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL);
+SET run3 = (SELECT COALESCE(MAX_BY(record_attributes:"snow.ai.observability.run.name"::STRING, timestamp),
+                             '（AGENCY_SALES_AGENT_SENSE の評価がない）')
+            FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SENSE', 'CORTEX AGENT'))
+            WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL);
+SELECT $run1 AS run1, $run2 AS run2, $run3 AS run3;   -- 選んだ実行名（「評価がない」と出たら、そのエージェントの評価をやり直す）
 
 WITH runs AS (
   SELECT '1 SV' AS stage, r.* FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_EVALUATION_DATA(
@@ -3830,7 +3887,7 @@ SELECT TRY_PARSE_JSON(
     nb.md("8-6 の説明", """
 ## 8-6 （後日）自分のアカウントで比べる
 
-8-4d の `state` が `ready` になったら、8-5d の画面の手順か、次のセルで評価を実行し、8-5e で並べます。SQL で実行した場合は、8-5e の先頭の実行名を `p8_1_sv_sql`・`p8_2_bon_sql`・`p8_3_sense_sql` に変えてください。
+8-4d の `state` が `ready` になったら、8-5d の画面の手順か、次のセルで評価を実行し、8-5e で並べます。8-5e は、各エージェントの最新の評価の実行を自動で選ぶので、SQL で実行した場合（`p8_1_sv_sql` など）も書き換えは要りません。エージェントを作り直したときは、評価もやり直します（8-5d の注記）。
 """)
     nb.sql("8-6 （画面が使えない場合）3つのエージェントを SQL で評価する", CONTEXT + """
 USE SCHEMA tm_handson.app;
