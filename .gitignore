@@ -4,5 +4,5 @@ __pycache__/
 .ipynb_checkpoints/
 # Markdown から自動生成される HTML（リポジトリには入れない）
 *.html
-# 図解ガイドは配布物なのでリポジトリに入れる（tools/build_guides.py で生成）
-!guide/*.html
+# guide はハンズオンに不要なためリポジトリに入れない（ローカルのみ）
+guide/
