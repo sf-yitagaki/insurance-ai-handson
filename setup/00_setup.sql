@@ -11,6 +11,7 @@
 --   元に戻す   : setup/99_cleanup.sql
 -- =====================================================================
 USE ROLE ACCOUNTADMIN;
+ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';
 
 -- ---------------------------------------------------------------------
 -- 1. ウェアハウス・DB・スキーマ
