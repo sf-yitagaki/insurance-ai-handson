@@ -20,7 +20,7 @@
 | 4 | `notebooks/04_part4_semantic.ipynb` | 適用約款の対応表、Semantic View、社内分析用のエージェント（画面で作る） | Semantic View、Cortex Agent（Semantic View をツールにして SQL を生成）、Agent Studio |
 | 5 | `notebooks/05_part5_agent.ipynb` | 振り分け・担当契約だけの照会・版の照会のツール、スキル、エージェント（最小のエージェントは画面で作る）、評価データセットと評価の結果（2つの版の比較） | Cortex Agent、行アクセスポリシー、Snowflake CoWork、Cortex Agent evaluations |
 | 8 | `notebooks/08_part8_context.ipynb` | 代理店の実績の Semantic View、Business Ontology の用語（画面と SQL）、Cortex Sense のコンテキスト、3段階のエージェント、評価と SQL の突き合わせ、訂正 | Semantic View、Business Ontology、Cortex Sense、Cortex Agent evaluations（BON・Sense は Private Preview） |
-| 7（オプション） | `notebooks/07_part7_accident_report.ipynb` | 手書きの見積書・事故状況報告書・メールの抽出結果、突き合わせの確認結果、事故報告書、社内向けのエージェント、PowerPoint | AI_EXTRACT（スキャン PDF・.eml）、Snowflake Decision、AI_COMPLETE（構造化出力）、Cortex Agent（コード実行ツール）、Snowflake CoWork（文書の作成） |
+| 7（オプション） | `notebooks/07_option_accident_report.ipynb` | 手書きの見積書・事故状況報告書・メールの抽出結果、突き合わせの確認結果、事故報告書、社内向けのエージェント、PowerPoint | AI_EXTRACT（スキャン PDF・.eml）、Snowflake Decision、AI_COMPLETE（構造化出力）、Cortex Agent（コード実行ツール）、Snowflake CoWork（文書の作成） |
 | 6（オプション） | `notebooks/06_option_gateway_mcp.ipynb` | エージェントを公開する MCP Server、外部 AI アプリ（Notebook）からの呼び出しとトレース | Snowflake-managed MCP Server、Cortex AI Gateway（AWS の商用リージョンのみ） |
 
 ## 手順

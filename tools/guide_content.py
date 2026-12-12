@@ -479,7 +479,7 @@ GUIDES: dict[int, dict] = {
                    "公開する前に、ツールが何を返すかを決めておきます。",
     },
     7: {
-        "notebook": "07_part7_accident_report.ipynb",
+        "notebook": "07_option_accident_report.ipynb",
         "file": f"{GUIDE_DATE}-part7-accident-report-guide.html",
         "title": "Part 7 事故報告書を作る",
         "lede": "11月3日の事故に届いた手書きの書類・メール・写真を AI で読み、突き合わせて要確認の点を見つけ、"

@@ -3347,7 +3347,7 @@ $$;
 
 **Part 7 の成果物**: `REPAIR_ESTIMATE_EXTRACT`、`ACCIDENT_DOC_EXTRACTS`、`ACCIDENT_REPORT_CHECKS`、`ACCIDENT_DOSSIERS`（ビュー）、`ACCIDENT_REPORTS`、`GET_ACCIDENT_DOSSIER`、`ACCIDENT_REPORT_AGENT`、スキル `accident-report-deck`（`APP.SKILL_STAGE`）
 """)
-    nb.save("07_part7_accident_report.ipynb")
+    nb.save("07_option_accident_report.ipynb")
 
 
 # ---------------------------------------------------------------------------

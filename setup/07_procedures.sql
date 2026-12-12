@@ -2,7 +2,7 @@
 -- Part 7 のツール（プロシージャ）
 --   get_accident_dossier: 事故番号から、契約・資料の抽出結果・確認結果・作成済みの報告書を1つの JSON で返す
 --                         （社内の事故担当者向けのエージェント accident_report_agent が使う）
--- notebooks/07_part7_accident_report.ipynb がこのファイルを1つのセルにする
+-- notebooks/07_option_accident_report.ipynb がこのファイルを1つのセルにする
 -- =====================================================================
 CREATE OR REPLACE PROCEDURE tm_handson.app.get_accident_dossier(p_claim_id VARCHAR)
 RETURNS VARIANT
