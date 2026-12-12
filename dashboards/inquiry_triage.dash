@@ -1,0 +1,1529 @@
+{
+  "version": 2,
+  "spec_version": 2,
+  "title": "照会トリアージボード（12月15日の朝）",
+  "filters": {
+    "inquiry_type": {
+      "label": "区分",
+      "mode": "multi_select",
+      "valueType": "STRING",
+      "default_values": [],
+      "options": {
+        "source": "query",
+        "datasources": [
+          "ds-type-options"
+        ]
+      }
+    }
+  },
+  "scopes": {
+    "route_drill": {},
+    "route_detail": {
+      "parent": "route_drill"
+    }
+  },
+  "hierarchies": {
+    "route_h": {
+      "label": "振り分け先・区分・照会",
+      "all_member": {
+        "label": "すべての照会"
+      },
+      "levels": [
+        {
+          "id": "route",
+          "label": "振り分け先",
+          "key": {
+            "expr": "ROUTE",
+            "type": "STRING"
+          },
+          "display": "ROUTE_LABEL",
+          "group_by": [
+            "ROUTE",
+            "ROUTE_LABEL"
+          ]
+        },
+        {
+          "id": "type",
+          "label": "区分",
+          "key": {
+            "expr": "ROUTE_TYPE_KEY",
+            "type": "STRING"
+          },
+          "display": "INQUIRY_TYPE_LABEL",
+          "group_by": [
+            "ROUTE_TYPE_KEY",
+            "INQUIRY_TYPE_LABEL"
+          ]
+        },
+        {
+          "id": "inquiry",
+          "label": "照会",
+          "key": {
+            "expr": "INQUIRY_KEY",
+            "type": "STRING"
+          },
+          "display": "INQUIRY_LABEL",
+          "group_by": [
+            "INQUIRY_KEY",
+            "INQUIRY_LABEL"
+          ]
+        }
+      ],
+      "default_values": [
+        {
+          "depth": 0,
+          "path": []
+        }
+      ]
+    }
+  },
+  "datasources": {
+    "ds-kpi": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "TOTAL",
+          "type": "NUMBER"
+        },
+        {
+          "name": "AGENT_PCT",
+          "type": "NUMBER"
+        },
+        {
+          "name": "URGENT",
+          "type": "NUMBER"
+        },
+        {
+          "name": "NEAR",
+          "type": "NUMBER"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "hierarchy_bindings": [
+        {
+          "hierarchy_id": "route_h"
+        }
+      ],
+      "sql": "SELECT\n    COUNT(*)                                                        AS TOTAL,\n    ROUND(100 * COUNT_IF(ROUTE = 'agent') / NULLIF(COUNT(*), 0))   AS AGENT_PCT,\n    COUNT_IF(ROUTE = 'human_urgent')                                AS URGENT,\n    COUNT_IF(NEAR_THRESHOLD)                                        AS NEAR\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND {{ hierarchy_rows('route_h') }}"
+    },
+    "ds-route-drill": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "INQUIRIES",
+          "type": "NUMBER"
+        },
+        {
+          "name": "MAX_URGENCY",
+          "type": "NUMBER"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "hierarchy_bindings": [
+        {
+          "hierarchy_id": "route_h"
+        }
+      ],
+      "sql": "SELECT\n    {{ hierarchy_key('route_h') }},\n    COUNT(*)           AS INQUIRIES,\n    MAX(URGENCY_SCORE) AS MAX_URGENCY\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND {{ hierarchy_rows('route_h') }}\nGROUP BY\n    {{ hierarchy_key('route_h') }}\nORDER BY\n    INQUIRIES DESC"
+    },
+    "ds-rule-map": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "INQUIRY_ID",
+          "type": "NUMBER"
+        },
+        {
+          "name": "ID_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "URGENCY_SCORE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "AGENT_PROBABILITY",
+          "type": "NUMBER"
+        },
+        {
+          "name": "ROUTE_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "INQUIRY_TYPE_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "INQUIRY_TEXT_DISPLAY",
+          "type": "VARCHAR"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "hierarchy_bindings": [
+        {
+          "hierarchy_id": "route_h"
+        }
+      ],
+      "sql": "SELECT\n    INQUIRY_ID,\n    'ID ' || INQUIRY_ID AS ID_LABEL,\n    URGENCY_SCORE,\n    AGENT_PROBABILITY,\n    ROUTE_LABEL,\n    INQUIRY_TYPE_LABEL,\n    INQUIRY_TEXT_DISPLAY\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND {{ hierarchy_rows('route_h') }}\nORDER BY\n    INQUIRY_ID"
+    },
+    "ds-timeline": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "RECEIVED_AT",
+          "type": "TIMESTAMP_NTZ"
+        },
+        {
+          "name": "ID_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "URGENCY_SCORE",
+          "type": "NUMBER"
+        },
+        {
+          "name": "ROUTE_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "INQUIRY_TYPE_LABEL",
+          "type": "VARCHAR"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "hierarchy_bindings": [
+        {
+          "hierarchy_id": "route_h"
+        }
+      ],
+      "sql": "SELECT\n    RECEIVED_AT,\n    'ID ' || INQUIRY_ID AS ID_LABEL,\n    URGENCY_SCORE,\n    ROUTE_LABEL,\n    INQUIRY_TYPE_LABEL\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND {{ hierarchy_rows('route_h') }}\nORDER BY\n    RECEIVED_AT"
+    },
+    "ds-queue": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "受付",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "ID",
+          "type": "NUMBER"
+        },
+        {
+          "name": "振り分け先",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "区分",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "緊急度",
+          "type": "NUMBER"
+        },
+        {
+          "name": "閾値の手前",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "答える確率",
+          "type": "NUMBER"
+        },
+        {
+          "name": "個人情報の確率",
+          "type": "NUMBER"
+        },
+        {
+          "name": "照会",
+          "type": "VARCHAR"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "hierarchy_bindings": [
+        {
+          "hierarchy_id": "route_h"
+        }
+      ],
+      "sql": "SELECT\n    TO_CHAR(RECEIVED_AT, 'HH24:MI')     AS \"受付\",\n    INQUIRY_ID                          AS \"ID\",\n    ROUTE_LABEL                         AS \"振り分け先\",\n    INQUIRY_TYPE_LABEL                  AS \"区分\",\n    URGENCY_SCORE                       AS \"緊急度\",\n    IFF(NEAR_THRESHOLD, '要注意', '')   AS \"閾値の手前\",\n    AGENT_PROBABILITY                   AS \"答える確率\",\n    PERSONAL_INFO_PROBABILITY           AS \"個人情報の確率\",\n    INQUIRY_TEXT_DISPLAY                AS \"照会\"\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND {{ hierarchy_rows('route_h') }}\nORDER BY\n    URGENCY_SCORE DESC"
+    },
+    "ds-type-options": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "INQUIRY_TYPE_LABEL",
+          "type": "VARCHAR"
+        }
+      ],
+      "sql": "SELECT DISTINCT\n    INQUIRY_TYPE_LABEL\nFROM tm_handson.core.inquiry_routes\nORDER BY\n    INQUIRY_TYPE_LABEL"
+    },
+    "ds-sensitivity": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "THRESHOLD",
+          "type": "NUMBER"
+        },
+        {
+          "name": "URGENT",
+          "type": "NUMBER"
+        },
+        {
+          "name": "IS_CURRENT",
+          "type": "VARCHAR"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "sql": "WITH t AS (\n    SELECT ROUND(0.8 + SEQ4() * 0.1, 1)::FLOAT AS THRESHOLD\n    FROM TABLE(GENERATOR(ROWCOUNT => 13))   -- 0.8〜2.0\n)\nSELECT\n    t.THRESHOLD,\n    COUNT_IF(r.URGENCY_SCORE >= t.THRESHOLD)          AS URGENT,\n    IFF(t.THRESHOLD = 1.5, 'いまの閾値', '')          AS IS_CURRENT\nFROM t\nCROSS JOIN tm_handson.core.inquiry_routes r\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\nGROUP BY\n    t.THRESHOLD\nORDER BY\n    t.THRESHOLD"
+    },
+    "ds-rule-compare": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "RULE",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "ROUTE_LABEL",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "INQUIRIES",
+          "type": "NUMBER"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "sql": "WITH r AS (\n    SELECT\n        ROUTE_LABEL AS CURRENT_ROUTE,\n        CASE\n            WHEN URGENCY_SCORE >= 1.5          THEN '直ちに有人対応'\n            WHEN INQUIRY_TYPE = 'out_of_scope' THEN '他商品の窓口へ'\n            WHEN INQUIRY_TYPE = 'procedure'    THEN '手続きの窓口へ'\n            WHEN TYPE_CONFIDENCE < 0.5         THEN '用件を確認'\n            ELSE 'エージェントが回答'\n        END AS CONFIDENCE_ROUTE\n    FROM tm_handson.core.inquiry_routes\n    WHERE\n        {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n)\nSELECT 'いまのルール（確率の合計 < 0.6 で確認）' AS RULE, CURRENT_ROUTE AS ROUTE_LABEL, COUNT(*) AS INQUIRIES FROM r GROUP BY 1, 2\nUNION ALL\nSELECT 'confidence < 0.5 で確認', CONFIDENCE_ROUTE, COUNT(*) FROM r GROUP BY 1, 2\nORDER BY\n    1, 3 DESC"
+    },
+    "ds-rule-diff": {
+      "type": "sql",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER"
+        },
+        {
+          "name": "区分",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "confidence",
+          "type": "NUMBER"
+        },
+        {
+          "name": "答える確率",
+          "type": "NUMBER"
+        },
+        {
+          "name": "いまのルール",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "confidence だけのルール",
+          "type": "VARCHAR"
+        },
+        {
+          "name": "照会",
+          "type": "VARCHAR"
+        }
+      ],
+      "filter_bindings": [
+        {
+          "filter_id": "inquiry_type"
+        }
+      ],
+      "sql": "SELECT\n    INQUIRY_ID           AS \"ID\",\n    INQUIRY_TYPE_LABEL   AS \"区分\",\n    TYPE_CONFIDENCE      AS \"confidence\",\n    AGENT_PROBABILITY    AS \"答える確率\",\n    ROUTE_LABEL          AS \"いまのルール\",\n    '用件を確認'         AS \"confidence だけのルール\",\n    INQUIRY_TEXT_DISPLAY AS \"照会\"\nFROM tm_handson.core.inquiry_routes\nWHERE\n    {{ filter('inquiry_type', 'INQUIRY_TYPE_LABEL') }}\n    AND URGENCY_SCORE < 1.5\n    AND INQUIRY_TYPE IN ('general', 'individual', 'unclear')\n    AND TYPE_CONFIDENCE < 0.5\n    AND ROUTE <> 'clarify'\nORDER BY\n    TYPE_CONFIDENCE"
+    }
+  },
+  "layout": {
+    "tab-triage": {
+      "meta": {
+        "default": true
+      },
+      "positions": {
+        "note-triage": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 1
+        },
+        "kpi-total": {
+          "x": 0,
+          "y": 1,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-agent": {
+          "x": 3,
+          "y": 1,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-urgent": {
+          "x": 6,
+          "y": 1,
+          "w": 3,
+          "h": 2
+        },
+        "kpi-near": {
+          "x": 9,
+          "y": 1,
+          "w": 3,
+          "h": 2
+        },
+        "route-drill": {
+          "x": 0,
+          "y": 3,
+          "w": 4,
+          "h": 6
+        },
+        "rule-map": {
+          "x": 4,
+          "y": 3,
+          "w": 8,
+          "h": 6
+        },
+        "timeline": {
+          "x": 0,
+          "y": 9,
+          "w": 12,
+          "h": 4
+        },
+        "queue": {
+          "x": 0,
+          "y": 13,
+          "w": 12,
+          "h": 6
+        }
+      }
+    },
+    "tab-rules": {
+      "meta": {},
+      "positions": {
+        "note-rules": {
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "h": 1
+        },
+        "sensitivity": {
+          "x": 0,
+          "y": 1,
+          "w": 6,
+          "h": 5
+        },
+        "rule-compare": {
+          "x": 6,
+          "y": 1,
+          "w": 6,
+          "h": 5
+        },
+        "rule-diff": {
+          "x": 0,
+          "y": 6,
+          "w": 12,
+          "h": 4
+        }
+      }
+    }
+  },
+  "tabs": [
+    {
+      "tab_id": "tab-triage",
+      "title": "今朝の照会",
+      "tiles": [
+        {
+          "tile_id": "note-triage",
+          "type": "text",
+          "text": "**12月15日 朝の照会トリアージ** ・ 代理店から届いた照会を、Part 1 の Snowflake Decision の判定（区分・緊急度・個人情報）と閾値で振り分けた結果です。左の棒を押すと、振り分け先 → 区分 → 照会 と掘り下げ、ほかのタイルもその範囲に絞られます。データはハンズオン用の架空のものです。"
+        },
+        {
+          "tile_id": "kpi-total",
+          "type": "chart",
+          "title": "今朝の照会",
+          "description": "代理店向けチャットに届いた照会の件数",
+          "datasources": [
+            "ds-kpi"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "mark": "text",
+            "encoding": {
+              "text": {
+                "field": "TOTAL",
+                "type": "quantitative"
+              }
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard"
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-agent",
+          "type": "chart",
+          "title": "エージェントが回答（%）",
+          "description": "Part 5 のエージェントに回す照会の割合",
+          "datasources": [
+            "ds-kpi"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "mark": "text",
+            "encoding": {
+              "text": {
+                "field": "AGENT_PCT",
+                "type": "quantitative"
+              }
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard"
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-urgent",
+          "type": "chart",
+          "title": "直ちに有人対応",
+          "description": "緊急度 1.5 以上。エージェントを通さず人が対応する",
+          "datasources": [
+            "ds-kpi"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "mark": "text",
+            "encoding": {
+              "text": {
+                "field": "URGENT",
+                "type": "quantitative"
+              }
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard"
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "kpi-near",
+          "type": "chart",
+          "title": "閾値の手前（要注意）",
+          "description": "緊急度 1.0〜1.5。自動では回すが、人が見ておきたい照会",
+          "datasources": [
+            "ds-kpi"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "data": {
+              "name": "values"
+            },
+            "mark": "text",
+            "encoding": {
+              "text": {
+                "field": "NEAR",
+                "type": "quantitative"
+              }
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartType": "scorecard"
+              }
+            }
+          }
+        },
+        {
+          "tile_id": "route-drill",
+          "type": "chart",
+          "title": "振り分け先（押すと区分 → 照会へ）",
+          "datasources": [
+            "ds-route-drill"
+          ],
+          "scope": "route_drill",
+          "interactions": [
+            {
+              "trigger": "select",
+              "fields": [
+                "LEVEL_KEY"
+              ],
+              "operator": "drill_down",
+              "targets": [
+                {
+                  "scope": "route_drill",
+                  "hierarchy": "route_h",
+                  "fields": [
+                    "LEVEL_KEY"
+                  ]
+                }
+              ]
+            },
+            {
+              "trigger": "select_hierarchy_level",
+              "operator": "drill_up",
+              "targets": [
+                {
+                  "scope": "route_drill",
+                  "hierarchy": "route_h"
+                }
+              ]
+            },
+            {
+              "trigger": "select_hierarchy_level",
+              "operator": "set_hierarchy_level",
+              "targets": [
+                {
+                  "scope": "route_drill",
+                  "hierarchy": "route_h"
+                }
+              ]
+            }
+          ],
+          "spec": {
+            "mark": {
+              "type": "bar",
+              "cornerRadiusEnd": 4,
+              "color": "#29B5E8"
+            },
+            "usermeta": {
+              "snowflake": {
+                "chartConfig": {
+                  "dataLabels": {
+                    "enabled": true
+                  }
+                }
+              }
+            },
+            "encoding": {
+              "y": {
+                "field": "LEVEL_LABEL",
+                "type": "nominal",
+                "title": null,
+                "sort": "-x"
+              },
+              "x": {
+                "field": "INQUIRIES",
+                "type": "quantitative",
+                "title": "件数",
+                "axis": {
+                  "tickMinStep": 1
+                }
+              },
+              "tooltip": [
+                {
+                  "field": "LEVEL_LABEL",
+                  "title": "項目"
+                },
+                {
+                  "field": "INQUIRIES",
+                  "type": "quantitative",
+                  "title": "件数"
+                },
+                {
+                  "field": "MAX_URGENCY",
+                  "type": "quantitative",
+                  "title": "最大の緊急度",
+                  "format": ".2f"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "tile_id": "rule-map",
+          "type": "chart",
+          "title": "振り分けルールの地図（照会1件 = 1点）",
+          "description": "横は緊急度、縦はエージェントが答える区分（一般照会・個別契約照会）の確率の合計。破線が Part 1-4 の閾値。",
+          "datasources": [
+            "ds-rule-map"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "layer": [
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rect",
+                  "color": "#D45B5B",
+                  "opacity": 0.1
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 1.5
+                  },
+                  "x2": {
+                    "datum": 2.0
+                  },
+                  "y": {
+                    "datum": 0
+                  },
+                  "y2": {
+                    "datum": 1
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rect",
+                  "color": "#F2A93B",
+                  "opacity": 0.1
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 0
+                  },
+                  "x2": {
+                    "datum": 1.5
+                  },
+                  "y": {
+                    "datum": 0
+                  },
+                  "y2": {
+                    "datum": 0.6
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "color": "#D45B5B",
+                  "strokeDash": [
+                    6,
+                    4
+                  ],
+                  "strokeWidth": 2
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 1.5
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "color": "#F2A93B",
+                  "strokeDash": [
+                    6,
+                    4
+                  ],
+                  "strokeWidth": 2
+                },
+                "encoding": {
+                  "y": {
+                    "datum": 0.6
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "text",
+                  "align": "left",
+                  "dx": 4,
+                  "dy": -6,
+                  "color": "#B03A3A",
+                  "fontWeight": "bold"
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 1.5
+                  },
+                  "y": {
+                    "datum": 1
+                  },
+                  "text": {
+                    "value": "直ちに有人対応（1.5 以上）"
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "text",
+                  "align": "left",
+                  "dx": 4,
+                  "dy": 12,
+                  "color": "#A86B10",
+                  "fontWeight": "bold"
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 0
+                  },
+                  "y": {
+                    "datum": 0.6
+                  },
+                  "text": {
+                    "value": "用件を確認（0.6 未満）"
+                  }
+                }
+              },
+              {
+                "mark": {
+                  "type": "circle",
+                  "size": 260,
+                  "opacity": 0.9,
+                  "stroke": "white",
+                  "strokeWidth": 1.5
+                },
+                "encoding": {
+                  "x": {
+                    "field": "URGENCY_SCORE",
+                    "type": "quantitative",
+                    "title": "緊急度（0 後日でよい ・ 1 当日中 ・ 2 直ちに）",
+                    "scale": {
+                      "domain": [
+                        0,
+                        2
+                      ]
+                    }
+                  },
+                  "y": {
+                    "field": "AGENT_PROBABILITY",
+                    "type": "quantitative",
+                    "title": "エージェントが答える区分の確率",
+                    "scale": {
+                      "domain": [
+                        0,
+                        1
+                      ]
+                    }
+                  },
+                  "color": {
+                    "field": "ROUTE_LABEL",
+                    "type": "nominal",
+                    "title": "振り分け先",
+                    "scale": {
+                      "domain": [
+                        "エージェントが回答",
+                        "用件を確認",
+                        "直ちに有人対応",
+                        "手続きの窓口へ",
+                        "他商品の窓口へ"
+                      ],
+                      "range": [
+                        "#29B5E8",
+                        "#F2A93B",
+                        "#D45B5B",
+                        "#8A96A3",
+                        "#B9C3CE"
+                      ]
+                    }
+                  },
+                  "tooltip": [
+                    {
+                      "field": "ID_LABEL",
+                      "title": "照会"
+                    },
+                    {
+                      "field": "ROUTE_LABEL",
+                      "title": "振り分け先"
+                    },
+                    {
+                      "field": "INQUIRY_TYPE_LABEL",
+                      "title": "区分"
+                    },
+                    {
+                      "field": "URGENCY_SCORE",
+                      "type": "quantitative",
+                      "title": "緊急度",
+                      "format": ".2f"
+                    },
+                    {
+                      "field": "AGENT_PROBABILITY",
+                      "type": "quantitative",
+                      "title": "答える確率",
+                      "format": ".2f"
+                    },
+                    {
+                      "field": "INQUIRY_TEXT_DISPLAY",
+                      "title": "照会"
+                    }
+                  ]
+                }
+              },
+              {
+                "mark": {
+                  "type": "text",
+                  "dy": -14,
+                  "fontSize": 10,
+                  "color": "#4A5560"
+                },
+                "encoding": {
+                  "x": {
+                    "field": "URGENCY_SCORE",
+                    "type": "quantitative"
+                  },
+                  "y": {
+                    "field": "AGENT_PROBABILITY",
+                    "type": "quantitative"
+                  },
+                  "text": {
+                    "field": "ID_LABEL"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tile_id": "timeline",
+          "type": "chart",
+          "title": "受付時刻と緊急度",
+          "description": "ID 7（強い苦情）と ID 8（至急の折り返し）は、閾値 1.5 の手前で自動の振り分けに回っている。",
+          "datasources": [
+            "ds-timeline"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "layer": [
+              {
+                "mark": {
+                  "type": "bar",
+                  "width": 14,
+                  "cornerRadiusTopLeft": 3,
+                  "cornerRadiusTopRight": 3
+                },
+                "encoding": {
+                  "x": {
+                    "field": "RECEIVED_AT",
+                    "type": "temporal",
+                    "title": "受付時刻（12月15日）",
+                    "axis": {
+                      "format": "%H:%M",
+                      "labelAngle": 0
+                    }
+                  },
+                  "y": {
+                    "field": "URGENCY_SCORE",
+                    "type": "quantitative",
+                    "title": "緊急度",
+                    "scale": {
+                      "domain": [
+                        0,
+                        2
+                      ]
+                    }
+                  },
+                  "color": {
+                    "field": "ROUTE_LABEL",
+                    "type": "nominal",
+                    "title": "振り分け先",
+                    "scale": {
+                      "domain": [
+                        "エージェントが回答",
+                        "用件を確認",
+                        "直ちに有人対応",
+                        "手続きの窓口へ",
+                        "他商品の窓口へ"
+                      ],
+                      "range": [
+                        "#29B5E8",
+                        "#F2A93B",
+                        "#D45B5B",
+                        "#8A96A3",
+                        "#B9C3CE"
+                      ]
+                    }
+                  },
+                  "tooltip": [
+                    {
+                      "field": "ID_LABEL",
+                      "title": "照会"
+                    },
+                    {
+                      "field": "RECEIVED_AT",
+                      "type": "temporal",
+                      "title": "受付",
+                      "format": "%H:%M"
+                    },
+                    {
+                      "field": "URGENCY_SCORE",
+                      "type": "quantitative",
+                      "title": "緊急度",
+                      "format": ".2f"
+                    },
+                    {
+                      "field": "ROUTE_LABEL",
+                      "title": "振り分け先"
+                    },
+                    {
+                      "field": "INQUIRY_TYPE_LABEL",
+                      "title": "区分"
+                    }
+                  ]
+                }
+              },
+              {
+                "mark": {
+                  "type": "text",
+                  "dy": -8,
+                  "fontSize": 10,
+                  "color": "#4A5560"
+                },
+                "encoding": {
+                  "x": {
+                    "field": "RECEIVED_AT",
+                    "type": "temporal"
+                  },
+                  "y": {
+                    "field": "URGENCY_SCORE",
+                    "type": "quantitative"
+                  },
+                  "text": {
+                    "field": "ID_LABEL"
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "color": "#D45B5B",
+                  "strokeDash": [
+                    6,
+                    4
+                  ],
+                  "strokeWidth": 2
+                },
+                "encoding": {
+                  "y": {
+                    "datum": 1.5
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "color": "#F2A93B",
+                  "strokeDash": [
+                    2,
+                    3
+                  ],
+                  "strokeWidth": 1.5
+                },
+                "encoding": {
+                  "y": {
+                    "datum": 1.0
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "text",
+                  "align": "right",
+                  "dy": -6,
+                  "color": "#B03A3A",
+                  "fontWeight": "bold"
+                },
+                "encoding": {
+                  "x": {
+                    "value": "width"
+                  },
+                  "y": {
+                    "datum": 1.5
+                  },
+                  "text": {
+                    "value": "閾値 1.5：直ちに有人対応"
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "text",
+                  "align": "right",
+                  "dy": -6,
+                  "color": "#A86B10"
+                },
+                "encoding": {
+                  "x": {
+                    "value": "width"
+                  },
+                  "y": {
+                    "datum": 1.0
+                  },
+                  "text": {
+                    "value": "1.0〜1.5：閾値の手前（人が見ておく）"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tile_id": "queue",
+          "type": "table",
+          "title": "要対応の一覧（緊急度の高い順）",
+          "description": "個人情報を含む確率が 0.5 以上の照会は、原文を伏せて表示する（本番ではマスキングポリシーで制御する）。",
+          "datasources": [
+            "ds-queue"
+          ],
+          "scope": "route_detail",
+          "spec": {
+            "columns": [
+              {
+                "field": "受付"
+              },
+              {
+                "field": "ID"
+              },
+              {
+                "field": "振り分け先"
+              },
+              {
+                "field": "区分"
+              },
+              {
+                "field": "緊急度",
+                "format": {
+                  "number": {
+                    "precision": 2
+                  }
+                }
+              },
+              {
+                "field": "閾値の手前"
+              },
+              {
+                "field": "答える確率",
+                "format": {
+                  "number": {
+                    "precision": 2
+                  }
+                }
+              },
+              {
+                "field": "個人情報の確率",
+                "format": {
+                  "number": {
+                    "precision": 2
+                  }
+                }
+              },
+              {
+                "field": "照会"
+              }
+            ],
+            "sort": [
+              {
+                "field": "緊急度",
+                "direction": "desc"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tab_id": "tab-rules",
+      "title": "ルールの検証",
+      "tiles": [
+        {
+          "tile_id": "note-rules",
+          "type": "text",
+          "text": "**閾値は業務で決めるルール** ・ 左は、緊急度の閾値を動かしたときに「直ちに有人対応」へ回る件数。右は、Part 1-2 で見た「選んだ区分の confidence < 0.5 なら確認」というルールと、いまのルール（答える区分の確率の合計 < 0.6）の比較です。"
+        },
+        {
+          "tile_id": "sensitivity",
+          "type": "chart",
+          "title": "緊急度の閾値と、有人対応に回る件数",
+          "description": "閾値を下げるほど人の負担が増え、上げるほど人に回すべき照会が自動に流れる。",
+          "datasources": [
+            "ds-sensitivity"
+          ],
+          "spec": {
+            "layer": [
+              {
+                "mark": {
+                  "type": "line",
+                  "point": {
+                    "size": 70
+                  },
+                  "color": "#29B5E8",
+                  "strokeWidth": 3
+                },
+                "encoding": {
+                  "x": {
+                    "field": "THRESHOLD",
+                    "type": "quantitative",
+                    "title": "緊急度の閾値",
+                    "scale": {
+                      "domain": [
+                        0.8,
+                        2.0
+                      ]
+                    }
+                  },
+                  "y": {
+                    "field": "URGENT",
+                    "type": "quantitative",
+                    "title": "直ちに有人対応に回る件数",
+                    "axis": {
+                      "tickMinStep": 1
+                    }
+                  },
+                  "tooltip": [
+                    {
+                      "field": "THRESHOLD",
+                      "type": "quantitative",
+                      "title": "閾値",
+                      "format": ".1f"
+                    },
+                    {
+                      "field": "URGENT",
+                      "type": "quantitative",
+                      "title": "件数"
+                    }
+                  ]
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "rule",
+                  "color": "#D45B5B",
+                  "strokeDash": [
+                    6,
+                    4
+                  ],
+                  "strokeWidth": 2
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 1.5
+                  }
+                }
+              },
+              {
+                "transform": [
+                  {
+                    "window": [
+                      {
+                        "op": "row_number",
+                        "as": "_rn"
+                      }
+                    ]
+                  },
+                  {
+                    "filter": "datum._rn == 1"
+                  }
+                ],
+                "mark": {
+                  "type": "text",
+                  "align": "left",
+                  "dx": 4,
+                  "dy": 10,
+                  "color": "#B03A3A",
+                  "fontWeight": "bold"
+                },
+                "encoding": {
+                  "x": {
+                    "datum": 1.5
+                  },
+                  "y": {
+                    "value": 0
+                  },
+                  "text": {
+                    "value": "いまの閾値 1.5"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tile_id": "rule-compare",
+          "type": "chart",
+          "title": "confidence だけで止めると",
+          "description": "一般照会と個別契約照会で迷っているだけの照会まで「用件を確認」に回る。",
+          "datasources": [
+            "ds-rule-compare"
+          ],
+          "spec": {
+            "mark": {
+              "type": "bar",
+              "cornerRadiusEnd": 3
+            },
+            "encoding": {
+              "y": {
+                "field": "RULE",
+                "type": "nominal",
+                "title": null,
+                "axis": {
+                  "labelLimit": 260
+                }
+              },
+              "x": {
+                "field": "INQUIRIES",
+                "type": "quantitative",
+                "title": "件数",
+                "stack": "zero"
+              },
+              "color": {
+                "field": "ROUTE_LABEL",
+                "type": "nominal",
+                "title": "振り分け先",
+                "scale": {
+                  "domain": [
+                    "エージェントが回答",
+                    "用件を確認",
+                    "直ちに有人対応",
+                    "手続きの窓口へ",
+                    "他商品の窓口へ"
+                  ],
+                  "range": [
+                    "#29B5E8",
+                    "#F2A93B",
+                    "#D45B5B",
+                    "#8A96A3",
+                    "#B9C3CE"
+                  ]
+                }
+              },
+              "tooltip": [
+                {
+                  "field": "RULE",
+                  "title": "ルール"
+                },
+                {
+                  "field": "ROUTE_LABEL",
+                  "title": "振り分け先"
+                },
+                {
+                  "field": "INQUIRIES",
+                  "type": "quantitative",
+                  "title": "件数"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "tile_id": "rule-diff",
+          "type": "table",
+          "title": "confidence だけのルールでは止まってしまう照会",
+          "datasources": [
+            "ds-rule-diff"
+          ],
+          "spec": {
+            "columns": [
+              {
+                "field": "ID"
+              },
+              {
+                "field": "区分"
+              },
+              {
+                "field": "confidence",
+                "format": {
+                  "number": {
+                    "precision": 2
+                  }
+                }
+              },
+              {
+                "field": "答える確率",
+                "format": {
+                  "number": {
+                    "precision": 2
+                  }
+                }
+              },
+              {
+                "field": "いまのルール"
+              },
+              {
+                "field": "confidence だけのルール"
+              },
+              {
+                "field": "照会"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

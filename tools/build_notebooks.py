@@ -115,6 +115,9 @@ URGENCY_Q = """
           ]
         }"""
 
+# 1-4 の振り分け結果のビュー（1-5 のダッシュボードが読む。正本は setup/01_inquiry_routes.sql）
+INQUIRY_ROUTES_VIEW = (SQL_DIR / "01_inquiry_routes.sql").read_text(encoding="utf-8").split("-- " + "=" * 69 + "\n", 2)[2].strip("\n")
+
 CLAIM_FIELDS = """
       'claimant_name':    '保険金請求者の氏名（漢字）',
       'policy_no':        '証券・保険契約証・被保険者証番号',
@@ -164,11 +167,11 @@ FROM {PREBUILT.format(name='glossary_candidates')};"""
 def part1() -> None:
     nb = Notebook()
     nb.md("Part 1 問い合わせを仕分ける", """
-# Part 1 問い合わせを仕分ける（Snowflake Decision・15分）
+# Part 1 問い合わせを仕分ける（Snowflake Decision・Snowflake Dashboards・25分）
 
-代理店の担当者が、お客様から受けた相談を代理店向けのチャットで照会してきます。届いた照会を、**区分**と**緊急度**で振り分けます。ここで決めた区分の定義（criteria）と閾値は、Part 5 でエージェントが最初に使う振り分けツール `route_inquiry` にそのまま入れます。
+代理店の担当者が、お客様から受けた相談を代理店向けのチャットで照会してきます。届いた照会を、**区分**と**緊急度**で振り分け、最後に窓口の担当者が朝いちばんに見る**照会トリアージボード**（ダッシュボード）にします。ここで決めた区分の定義（criteria）と閾値は、Part 5 でエージェントが最初に使う振り分けツール `route_inquiry` にそのまま入れます。
 
-**学ぶこと**: Snowflake Decision の choice・score・noul、1回の呼び出しで複数の判定、確率と confidence の違い、閾値による振り分け
+**学ぶこと**: Snowflake Decision の choice・score・noul、1回の呼び出しで複数の判定、確率と confidence の違い、閾値による振り分け、Snowflake Dashboards を CoCo と作る
 
 > Snowflake Decision は `AI_COMPLETE(model => 'snowflake-decision', ...)` で呼びます。AI_CLASSIFY がラベルだけを返すのに対し、**選択肢ごとの確率**と **confidence** を返すため、「自信がないものは人に回す」ルールを SQL で書けます。
 """)
@@ -347,49 +350,68 @@ SELECT inquiry_id, inquiry_text, r FROM tm_handson.core.inquiry_decisions ORDER 
 - AI 関数が処理できなかった場合は NULL が返ります。そのままだと `ELSE 'agent'` に落ちるため、最初の WHEN で `clarify` に回します（迷ったら人に回す側に倒す）
 
 > 「選んだ区分の confidence < 0.5 なら確認」というルールにすると、ID 2・4 のように general と individual で迷っているだけの問い合わせまで止まります。**確率が選択肢ごとに返る**ので、「エージェントが答える区分の合計」でルールを書けます。
+
+振り分けの結果はビュー `CORE.INQUIRY_ROUTES` にしておきます（1-5 のダッシュボードが読む）。ダッシュボードで読みやすいように、日本語のラベルと、個人情報を含む確率（noul）が 0.5 以上の照会の原文を伏せた列（`inquiry_text_display`）も足します。
 """)
     nb.guide(1, "1-4")
-    nb.sql("1-4 閾値で振り分ける", CONTEXT + """
-WITH a AS (
-  SELECT
-    inquiry_id,
-    inquiry_text,
-    r:answers:inquiry_type:choice::STRING                     AS inquiry_type,
-    r:answers:inquiry_type:confidence::FLOAT                  AS type_confidence,
-    r:answers:inquiry_type:probabilities:general::FLOAT
-      + r:answers:inquiry_type:probabilities:individual::FLOAT AS agent_probability,  -- エージェントが答える区分の確率の合計
-    r:answers:urgency:score::FLOAT                            AS urgency_score,       -- 0〜2
-    r:answers:has_personal_info:noul::FLOAT                   AS personal_info_probability  -- 0〜1
-  FROM tm_handson.core.inquiry_decisions
-)
-SELECT
-  inquiry_id,
-  inquiry_text,
-  inquiry_type,
-  ROUND(type_confidence, 2)           AS type_confidence,
-  ROUND(agent_probability, 2)         AS agent_probability,
-  ROUND(urgency_score, 2)             AS urgency_score,
-  ROUND(personal_info_probability, 2) AS personal_info_probability,
-  CASE
-    WHEN inquiry_type IS NULL OR agent_probability IS NULL OR urgency_score IS NULL
-                                       THEN 'clarify'         -- 判定できなかったら自動回答に回さない
-    WHEN urgency_score >= 1.5          THEN 'human_urgent'    -- 直ちに有人対応
-    WHEN inquiry_type = 'out_of_scope' THEN 'other_desk'      -- 他商品の窓口を案内
-    WHEN inquiry_type = 'procedure'    THEN 'procedure_desk'  -- 手続きの窓口を案内
-    WHEN agent_probability < 0.6       THEN 'clarify'         -- 用件を確認する
-    ELSE 'agent'                                              -- エージェントが回答
-  END AS route
-FROM a
+    nb.sql("1-4 閾値で振り分ける", CONTEXT + INQUIRY_ROUTES_VIEW + """
+
+SELECT inquiry_id, inquiry_text, inquiry_type, type_confidence, agent_probability,
+       urgency_score, personal_info_probability, route
+FROM tm_handson.core.inquiry_routes
 ORDER BY inquiry_id;
 """)
-    nb.md("Part 1 のまとめ", """
+    nb.md("1-4 の確認ポイント", """
 **期待結果（2026-12-09 の検証。代理店の言い方の14件）**: ID 9（事故直後・けが人の連絡）が `human_urgent`（緊急度 1.81）、ID 1 が `other_desk`、ID 6 が `procedure_desk`、ID 10 が `clarify`、それ以外が `agent`。強い苦情の ID 7 は緊急度 1.37 で、閾値 1.5 の手前でした。確率は実行ごとに少し変わります。
 
-**演習（グループで話し合う）**: `1.5` と `0.6` を変えると、有人対応に回る件数がどう変わるか。下げすぎると人に回すべきものが回らず、上げすぎると人の負担が増えます。閾値は業務で決めるルールで、AI に任せません。
+**演習（グループで話し合う）**: `1.5` と `0.6` を変えると、有人対応に回る件数がどう変わるか。下げすぎると人に回すべきものが回らず、上げすぎると人の負担が増えます。閾値は業務で決めるルールで、AI に任せません（1-5 のダッシュボードの「ルールの検証」タブでも見られます）。
 
 **追加課題**: `has_personal_info` の確率が 0.5 以上の問い合わせだけを AI_REDACT で伏せてからログに残す（日本語での検出漏れも確認する）。
+""")
+    nb.md("1-5 の説明", """
+## 1-5 振り分けの結果をダッシュボードで見る（Snowflake Dashboards・Preview・10分）
 
-**Part 1 の成果物**: `CORE.INQUIRY_DECISIONS`、区分の定義（criteria）と閾値 → Part 5 の `route_inquiry` に使う
+窓口の担当者が、朝いちばんに今日の照会を見る画面を作ります。件数、振り分け先の構成、直ちに人が対応する照会、閾値の手前で自動に回った照会を、1枚で見られるようにします。
+
+- **Snowflake Dashboards** は、Workspaces で作る SQL ベースのダッシュボードです（Preview）。作りたい画面を CoCo（Snowsight の Cortex Code）に言葉で頼むと、タイル・SQL・配置を作って `.dash` ファイルに保存します
+- タイルのクエリは、見る人の権限で動きます（caller's rights）。行アクセスポリシーもそのまま効くため、共有しても見えてよいデータだけが表示されます
+- タイルはすべてビュー `CORE.INQUIRY_ROUTES`（1-4）を読みます。照会の文は、個人情報を含む可能性が高いものを伏せた `inquiry_text_display` を使います（本番ではマスキングポリシーで制御します）
+
+**手順（画面）**
+
+1. この Notebook を開いているワークスペースで、右側の **Cortex Code**（CoCo）のパネルを開く。右上のロールが ACCOUNTADMIN、ウェアハウスが HANDSON_WH であることを確かめる
+2. 次の文を貼り付けて送る。CoCo がビューの列を調べ、`.dash` ファイルを作って開く（数分。SQL の実行やファイルの作成の許可を求められたら許可する）
+
+""" + paste("CoCo の入力欄", "p1", "1-5 CoCo に頼む文") + """
+3. できたダッシュボードで、振り分け先の棒（「エージェントが回答」など）を押し、区分 → 照会と掘り下げられること、ほかのタイルも絞られることを確かめる。足りないものや変えたいものは、そのまま CoCo に頼む（例:「散布図の点を大きくして」「一覧に受付時刻を足して」）
+4. （時間があれば）次の文で「ルールの検証」タブを足す
+
+""" + paste("CoCo の入力欄", "p1", "1-5 CoCo に頼む文（追加）") + """
+5. （任意）ダッシュボードの右上の **Publish artifact** で公開し、リンクから Snowflake CoWork で開いて、下のチャット欄から質問する。公開して他のロールに共有するには、`MANAGE ACCESS ON DASHBOARD ARTIFACTS` の権限が必要です
+
+""" + paste("CoWork のチャット欄", "p1", "1-5 CoWork で聞く質問") + """
+> **うまくいかないときは完成版を開く**: CoCo が作るダッシュボードは、実行ごとに配置や色が変わります。ワークスペースの `dashboards/inquiry_triage.dash` が、同じビューを読む完成版です（2タブ・13タイル。`tools/build_dashboard.py` で作ったもの）。開いてから CoCo に手直しを頼むこともできます
+""")
+    nb.sql("1-5a ダッシュボードが読む数字を確かめる", CONTEXT + """
+-- ダッシュボードの上段のスコアカードと同じ数字
+SELECT
+  COUNT(*)                                                      AS inquiries,          -- 今朝の照会
+  ROUND(100 * COUNT_IF(route = 'agent') / NULLIF(COUNT(*), 0))  AS agent_pct,          -- エージェントが回答（%）
+  COUNT_IF(route = 'human_urgent')                              AS human_urgent,       -- 直ちに有人対応
+  COUNT_IF(near_threshold)                                      AS near_threshold,     -- 閾値の手前（緊急度 1.0〜1.5）
+  ARRAY_AGG(IFF(near_threshold, inquiry_id, NULL)) WITHIN GROUP (ORDER BY inquiry_id) AS near_threshold_ids
+FROM tm_handson.core.inquiry_routes;
+""")
+    nb.md("1-5 の確認ポイント", """
+**期待結果（2026-12-12 の検証）**: 今朝の照会 14件、エージェントが回答 71%、直ちに有人対応 1件（ID 9）、閾値の手前 2件（ID 7 強い苦情・ID 8 至急の折り返し）。確率は実行ごとに少し変わるため、件数が 1〜2 件ずれることがあります。
+
+**ダッシュボードで見るところ**
+
+- 散布図（振り分けルールの地図）: 緊急度 1.5 の線の右が「直ちに有人対応」、答える確率 0.6 の線の下が「用件を確認」。ID 7・8 は 1.5 の線のすぐ左にあり、自動の振り分けに回っている
+- 「ルールの検証」タブ: confidence < 0.5 で止めるルールでは「用件を確認」が 5件に増え、答えられる ID 2・4 などまで止まる（1-2 の確認ポイントと同じことが、件数で見える）
+- 1-4 の `1.5` を `1.2` に変えてビューを作り直し、ダッシュボードを再読み込みすると、ID 7・8 が「直ちに有人対応」に移る（確かめたら `1.5` に戻す。Part 5 の `route_inquiry` は 1.5 のまま）
+
+**Part 1 の成果物**: `CORE.INQUIRY_DECISIONS`、ビュー `CORE.INQUIRY_ROUTES`、ダッシュボード（`.dash`）、区分の定義（criteria）と閾値 → Part 5 の `route_inquiry` に使う
 """)
     nb.save("01_part1_route.ipynb")
 
@@ -2235,7 +2257,7 @@ ORDER BY metric_name, test_id;
 
 **Part 5 の成果物**: `ROUTE_INQUIRY`、`GET_POLICY_DETAIL`、`GET_YAKKAN_VERSIONS`、`POLICY_INQUIRY_AGENT`（VERSION$1・VERSION$2。既定は VERSION$2）、`AGENT_EVAL_QUESTIONS`、評価データセット `POLICY_INQUIRY_EVAL`
 
-次は **Part 7**（事故報告書）、そのあと **Part 8**（代理店の実績を集計するエージェント）に進みます。Part 6 はオプションです。
+次は **Part 8**（代理店の実績を集計するエージェント）に進みます。Part 6・7 はオプションです（時間がある人は、Part 7 で手書きの書類からの事故報告書と PowerPoint の作成を試せます）。
 """)
     nb.save("05_part5_agent.ipynb")
 
@@ -2671,7 +2693,7 @@ SELECT 'コメントを外して実行すると Part 6 のオブジェクトを�
 
 
 # ---------------------------------------------------------------------------
-# Part 7: 複数の資料から事故報告書を作る（10/16 のご要望。Part 5 のあとに実行する本編）
+# Part 7: 複数の資料から事故報告書を作る（10/16 のご要望。オプション。Part 4 までの成果物を使う）
 # 資料は tools/make_accident_docs.py で作った架空のもの。SQL は 2026-12-03 の検証で実行して確かめたもの
 # ---------------------------------------------------------------------------
 ESTIMATE_SCHEMA = """
@@ -2803,13 +2825,13 @@ def part7() -> None:
     agent_sql = (SQL_DIR / "07_agent.sql").read_text(encoding="utf-8")
     nb = Notebook()
     nb.md("Part 7 事故報告書を作る", """
-# Part 7 事故報告書を作る（23分）
+# Part 7（オプション）事故報告書を作る（23分）
 
 11月3日の事故（CL-2611-0001、安心さん）には、事故写真のほかに、**手書きの保険金請求書兼事故状況報告書**、**手書きの修理見積書**、**お客様と修理工場からのメール**が届いています。資料ごとに AI で項目を取り出し、突き合わせて要確認の点を見つけ、社内の承認・共有に使う**事故報告書**を1つにまとめます。最後に、社内の事故担当者向けのエージェントを CoWork に追加し、報告書を PowerPoint にします。
 
 **学ぶこと**: 手書きの書類と表を読む（AI_EXTRACT）、メール（.eml）をそのまま読む、資料どうしと契約データを突き合わせる（SQL と Snowflake Decision）、構造化出力で報告書を作る（AI_COMPLETE）、CoWork で社内共有用のファイルを作る（コード実行ツール）
 
-- 実行の順番は **Part 5 の次**です（Part 6 はオプション）。Part 2・3・4 で作ったテーブルと検索サービスを使います
+- この Part は**オプション**です。時間がある人だけ、Part 5 または Part 8 のあとに実行します（Part 2・3・4 で作ったテーブルと検索サービスを使うため、Part 4 までを終えていることが前提です。Part 8 はこの Part の成果物を使いません）
 - 資料はすべて**ハンズオン用の架空のもの**です。手書きの文字はフォント（Klee）で描いたもので、本物の手書きではありません。白紙の様式（`data/forms/`）に手で書いてスキャンし、同じファイル名で差し替えることもできます
 - 代理店向けの照会エージェント（Part 5）とは別に、**社内の事故担当者向け**のエージェントを作ります
 """)
