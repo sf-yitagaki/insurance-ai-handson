@@ -71,7 +71,7 @@ Part 0 では環境だけを用意します。約款の全文抽出など AI 関
 | ファイル | 内容 |
 |---|---|
 | `setup/00_setup.sql` | Part 0 のすべて（SQL ワークシートで実行）: 1. ウェアハウス・DB・スキーマ、2. Git 連携の API 統合とリポジトリのクローン `SHARED.HANDSON_REPO`、3. ステージとファイル形式、4. 約款の文書マスタ、5. 架空データ、6. `data/` のファイル（文書・スキル・評価の設定・代わりの結果）を COPY FILES でステージに置く、7. 件数の確認 |
-| `setup/05_procedures.sql`・`05_agent.sql`・`05_agent_bon.sql` | Part 5 のプロシージャとエージェント（Notebook の生成元） |
+| `setup/05_procedures.sql`・`05_agent.sql` | Part 5 のプロシージャとエージェント（Notebook の生成元） |
 | `setup/07_procedures.sql`・`07_agent.sql` | Part 7 の事故報告書を返すプロシージャと、社内向けのエージェント（Notebook の生成元） |
 | `setup/08_context.sql` | Part 8 の Semantic View・Business Ontology の用語・Cortex Sense のコンテキスト・3段階のエージェント・訂正（Notebook の生成元） |
 | `setup/06_mcp_gateway.sql` | Part 6 の MCP Server・ロール・サービスユーザー・外部アクセス・（必要な場合）サービスユーザー専用のネットワークポリシー（Notebook の生成元） |
@@ -91,7 +91,6 @@ Part 0 では環境だけを用意します。約款の全文抽出など AI 関
 | `tools/guide_content.py` | 図解セルと図解ガイドの文章の正本（各節の図・補足・SQL を実行したら見るところ） |
 | `tools/build_figures.py` | 図の TikZ 原稿（`guide/figures/*.tex`）から、HTML 用の SVG と Notebook 用の PNG（`notebooks/figures/`）を作る。lualatex と pdftocairo が必要 |
 | `tools/build_guides.py` | Part ごとの図解ガイド（`guide/*.html`）を作る |
-| `tools/business_ontology.py` | Part 5-8（オプション）の用語集つきエージェントが使う Business Ontology のドメイン（`auto_inquiry`・`handson_sandbox`）を作り、ノード・関係・紐づけを承認まで行う（講師の準備用。すでにあるノードは作り直さない） |
 | `tools/run_notebook_sql.py` | Notebook の SQL セル（と Part 0 の `setup/00_setup.sql`）を上から順に CLI で流し、通ることを確かめる |
 | `tools/upload_workspace.py`・`sync_notebooks.py` | GitHub を使わずにリポジトリ一式（または Notebook だけ）を Snowsight のワークスペースへ送る（この方法では GitHub にリポジトリがないため、`00_setup.sql` の 2.・6. は通らない。`data/` は別の方法でステージに置く） |
 

@@ -198,7 +198,7 @@ def part3() -> None:
     # 用語の定義の行き先（Business Ontology は Part 8 に移した）
     replace(nb, "3-4 の確認ポイント",
             "1語1行のテーブル `KNOWLEDGE.GLOSSARY_CANDIDATES` にします。Part 4-3 の Business Ontology で、用語の正式な定義として使います。",
-            "1語1行のテーブル `KNOWLEDGE.GLOSSARY_CANDIDATES` にします。Part 4-3（参考）で中身を見ます。業務用語の正式な定義を Business Ontology に登録する流れは Part 8 で体験します（Part 5-8 のオプションのエージェントが使う用語集は、講師がこの結果から用意しています）。")
+            "1語1行のテーブル `KNOWLEDGE.GLOSSARY_CANDIDATES` にします。Part 4-3（参考）で中身を見ます。業務用語の正式な定義を Business Ontology に登録する流れは Part 8 で体験します。")
     replace(nb, "Part 3 のまとめ", "`GLOSSARY_CANDIDATES`（用語の定義の候補）→ Part 4-3 で使う",
             "`GLOSSARY_CANDIDATES`（用語の定義の候補）→ Part 4-3（参考）で見る")
     # 理解を深めるセル: AI_TRANSLATE を1文だけ

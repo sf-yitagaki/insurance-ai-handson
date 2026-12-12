@@ -5,7 +5,6 @@
 --         Part 6（オプション）のサービスユーザー TM_HANDSON_MCP_SVC・ネットワークポリシー・外部アクセス統合・ロール、
 --         Part 8 の Cortex Sense のコンテキスト AGENCY_SALES_CONTEXT（記録した訂正も消える）と、Business Ontology のドメイン agency_sales（用語3つ）
 --   DROP DATABASE は Time Travel の保持期間内なら UNDROP DATABASE tm_handson で戻せる。Cortex Sense のコンテキストと Business Ontology の用語は戻せない
---   Business Ontology のドメイン（auto_inquiry / handson_sandbox。講師が tools/business_ontology.py で作ったもの）は、作成したロールで別途消す
 --   Part 6 の外部アクセス統合は、Notebook のサービスから外してから消す
 --   Part 6 の経路 B を試した場合は、先に Snowsight の AI Gateway » MCP & Tools で Snowflake サーバーを Disable にする
 -- =====================================================================
