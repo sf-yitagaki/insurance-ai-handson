@@ -11,7 +11,7 @@
 --   notebooks/08_part8_context.ipynb が区切り行（@@SPLIT@@）ごとに1つのセルにする
 -- =====================================================================
 -- @@SPLIT@@
--- 8-1b 先輩の集計 SQL（営業推進部が毎月流している集計。Cortex Sense はクエリ履歴からこの書き方を学ぶ）
+-- 8-1b 過去の集計 SQL（営業推進部が毎月流している集計。Cortex Sense はクエリ履歴からこの書き方を学ぶ）
 -- ① 商品別の契約件数（テスト契約を除く）
 SELECT product_name, COUNT(*) AS contract_count
 FROM tm_handson.sales.contracts
