@@ -3417,9 +3417,15 @@ def part8() -> None:
 | 2 | `AGENCY_SALES_AGENT_BON` | ＋Business Ontology（用語の正式な定義） | 「ちょいのり保険＝1日自動車保険」「挙績＝保険料 − 解約返戻金」などの**業務上の意味** |
 | 3 | `AGENCY_SALES_AGENT_SENSE` | ＋Cortex Sense（表・文書・クエリ履歴から作るコンテキスト） | 「テスト契約（TST-）を除く」「取下げの事故は数えない」などの**現場の作法** |
 
-**この Part で自分で行うこと**: データとルールを見る（8-1）、段階1のエージェントを画面で作る（8-2）、Business Ontology に用語を登録して承認する（8-3）、Cortex Sense のコンテキストを作ってビルドを始める（8-4）
+**この Part の流れ**（上のセルから順に実行します）
 
-**講師のデモで見ること（8-5）**: Business Ontology の検索への反映（最大6時間）と Cortex Sense のビルド（数時間かかることがある）は、当日のうちに終わらない場合があります。3つのエージェントの比べ方は、講師が前日までにビルドしておいたアカウントで、評価（Part 5 と同じ Cortex Agent evaluations）を流して見せます。自分のアカウントのビルドが終わったら、8-6 のセルで同じ比較ができます。
+1. データと集計のルールを見る（8-1）
+2. 段階1のエージェントを作る（8-2）
+3. Business Ontology に用語を登録して承認する（8-3）
+4. Cortex Sense のコンテキストを作り、ビルドを始める（8-4）
+5. 段階2・3のエージェントを作り、ビルドが終わるのを待ってから、3つを評価して比べる。最後に訂正を入れる（8-5）
+
+> Cortex Sense のビルドは数時間かかることがあります（公式ドキュメント。検証では約2分）。8-5d のセルが、ビルドが終わるまで待ちます。Business Ontology の検索への反映（最大6時間）は待たずに進みます。反映がまだのときは、8-5f の段階2だけを、反映のあとに実行し直します（8-5d に理由を書いています）。
 
 > Business Ontology と Cortex Sense は Private Preview の機能です。アカウントで有効になっている必要があります。Cortex Sense のコンテキストの作成とビルドの公式の手順は Cortex Code のスキル（`/cortex-sense`）で、作成とビルドの画面は「coming soon」です（公式ドキュメント）。できあがったコンテキストをエージェントのツールに足すことは、Agent Studio の画面でもできます（8-5）。この Part では、そのスキルが内部で呼ぶ SQL 関数 `SYSTEM$CORTEX_AGENT_CORTEX_CONTEXT_BUILDER` を直接呼びます。
 """)
@@ -3599,7 +3605,7 @@ FROM TABLE(FLATTEN(input => PARSE_JSON(SYSTEM$GET_ONTOLOGY_SUMMARY()):domains)) 
 
 - 下書き（Draft）のままでは、検索にもエージェントにも出てきません。承認して初めて使われます。**用語の定義を、人が確かめてから公開する**ための仕組みです
 - 承認してから検索に反映されるまで、**最大6時間**かかります（公式ドキュメント）。検証では、承認から約1時間後に段階2のエージェントに聞いても、まだ「定義が見つからない」と答えました
-- 段階2のエージェント（`AGENCY_SALES_AGENT_BON`）は 8-5a で作ります
+- 段階2のエージェント（`AGENCY_SALES_AGENT_BON`）は 8-5a で作り、検索への反映は 8-5d で確かめます。ここでは待たずに 8-4 へ進みます
 """)
     nb.md("8-4 の説明", """
 ## 8-4 段階3: Cortex Sense のコンテキストを作り、ビルドを始める
@@ -3676,16 +3682,28 @@ print(saved)
     nb.sql("8-4c 説明を付けて、ビルドを始める", CONTEXT + sections["8-4c"])
     nb.sql("8-4d ビルドの状態を見る", CONTEXT + sections["8-4d"])
     nb.md("8-4d の確認ポイント", """
-**期待結果**: 8-4c で `force_reprocess_queued: true`。8-4d の `state` は、はじめ `queued`。数時間かけて `building` → `finalizing` → `ready` になります（時間の目安は公式ドキュメントでも「a few hours」）。
+**期待結果**: 8-4c で `force_reprocess_queued: true`。8-4d の `state` は、はじめ `queued`。数時間かけて `building` → `finalizing` → `ready` になります（時間の目安は公式ドキュメントでも「a few hours」）。`ready` になるまで 8-5d のセルが待つので、ここでは `queued` のまま 8-5 へ進みます。
 
 - 2026-12-09 の検証では、このコンテキスト（表2つ・Semantic View 1つ・文書1つ・クエリ履歴）のビルドは **約2分** で `ready` になりました。取り込む範囲が広いと、数時間かかります
 - ビルドの費用は、AI_COMPLETE と同じ料金で AI のクレジットに計上されます。上限やウェアハウスは指定できません（公式ドキュメント）。費用は `SNOWFLAKE.ACCOUNT_USAGE.CORTEX_AI_FUNCTIONS_USAGE_HISTORY` で確かめられます（数時間遅れて入る）
-- ビルドが終わるまで、8-5b の段階3のエージェントは、コンテキストから何も返せません（エラーにはならず、空で返る）
+- ビルドが終わるまで、8-5b の段階3のエージェントは、コンテキストから何も返せません（エラーにはならず、空で返る）。そのため、評価（8-5d2）は 8-5d で `ready` を確かめてから流します
 """)
     nb.md("8-5 の説明", """
-## 8-5 3つのエージェントを比べる（講師のデモ）
+## 8-5 3つのエージェントを比べる
 
-段階2・3のエージェントを作ります（自分のアカウントでも作っておく。使えるのは、検索への反映とビルドが終わってから）。
+次の順に進めます。
+
+| セル | すること |
+|---|---|
+| 8-5a・8-5b | 段階2・3のエージェントを作る |
+| 8-5c・8-5c2 | 評価の準備（評価の実行ユーザーの登録と、評価用の質問の表） |
+| 8-5d | Cortex Sense のビルドが終わるまで待ち、Business Ontology の検索への反映を確かめる |
+| 8-5d2 | 3つのエージェントを評価する |
+| 8-5e | 評価の点を、質問ごとに並べる |
+| 8-5f | 回答を、正解の値と SQL で突き合わせる |
+| 8-5g〜8-5g3 | 訂正を入れて、答えが変わることを見る（訂正は削除できないので、評価と突き合わせのあとに行う） |
+
+まず、段階2・3のエージェントを作ります。
 
 - 段階2: 段階1に、Business Ontology の用語検索（`snowscope_search`）を足す
 - 段階3: 段階2に、Cortex Sense のツール（`cortex_sense`）と、グラフのツールを足す。Semantic View のツールと一緒に使うため、`AgenticAnalystAllowArbitrarySQL`（Semantic View の外の SQL も実行できる）と `FallbackWarehouse` を付ける（Cortex Code のスキルの手順書のとおり）。Semantic View の外の SQL も実行できるようになるため、代理店ごとの絞り込みは、表の行アクセスポリシーで守っています（8-1）
@@ -3695,61 +3713,134 @@ print(saved)
     nb.sql("8-5a 段階2のエージェントを作る", CONTEXT + sections["8-5a"])
     nb.sql("8-5b 段階3のエージェントを作る", CONTEXT + sections["8-5b"])
     nb.md("8-5c の説明", """
-### 評価のデータセット
+### 8-5c 評価の準備
 
-Part 5 と同じ Cortex Agent evaluations で、3つのエージェントに同じ7問を聞いて採点します。正解（`ground_truth_output`）には、**正解の値と、間違いになる値**を書きます。
+3つのエージェントに同じ7問を聞いて採点するための準備をします（評価は 8-5d2 で流す）。正解（`ground_truth_output`）には、**正解の値と、間違いになる値**を書きます。
 
 評価の中のツール呼び出しはユーザー `SYSTEM` として実行されるため、Part 5-10a と同じ登録をしておきます（Part 5 で実行していれば、もう一度実行しても何も変わらない）。
 """)
     nb.sql("8-5c 評価の実行ユーザーを代理店の担当者として登録する", CONTEXT + EVAL_AGENCY_USER_SQL)
     nb.sql("8-5c2 評価用の質問の表を作る", CONTEXT + P8_EVAL_SQL)
-    nb.md("8-5d 講師のデモの手順", """
+    nb.md("8-5d の説明", """
 **期待結果**: 7行（基本1・用語2・用語と作法3・作法1）。
 
-**講師のデモの手順（画面）**: 3つのエージェントそれぞれで、Part 5-10 と同じ手順で評価を実行します。
+### 8-5d ビルドが終わるのを待ち、検索への反映を確かめる
 
-1. **AI » Agent Studio** で `代理店実績（1 SV）` を開き、**評価** タブで **評価実行を開始 » 手動で評価を実行**
-2. **名前** に `p8_1_sv`。**テーブルから新しいデータセットを作成** で、ソーステーブルに `TM_HANDSON.APP` の `AGENCY_SALES_EVAL_QUESTIONS`、新しいデータセットの場所に `TM_HANDSON.APP`、データセットの名前に `AGENCY_SALES_EVAL`
-3. 入力の列に `INPUT_QUERY`、正解の列に `GROUND_TRUTH` を選び、**Answer correctness** を有効にして作成する
-4. `代理店実績（2 SV＋BON）`・`代理店実績（3 SV＋BON＋Sense）` でも、**既存のデータセット** の `AGENCY_SALES_EVAL` を選んで、`p8_2_bon`・`p8_3_sense` を実行する
+次のセルは、2つのことをします。
 
-   > 段階1を SQL（8-6）で評価した場合、データセットは `AGENCY_SALES_EVAL_SQL` で、列名は `QUERY_TEXT`（質問）と `EXPECTED_TOOLS`（期待される振る舞い。中身は `GROUND_TRUTH` と同じ JSON）です（Part 5-12 と同じ）
-5. 3つの結果を、質問ごとに並べる（次のセル）
+| すること | 確かめ方 | 待つか |
+|---|---|---|
+| Cortex Sense のビルド（8-4c で始めた）が終わるのを待つ | 8-4d と同じ `status.json` の `state` が `ready` になる（30秒ごと、上限60分） | 待つ。段階3のエージェントと訂正（8-5g）は、ビルドが終わらないと使えない |
+| Business Ontology の検索への反映（8-3d で承認した）を確かめる | 段階2のエージェントに「挙績の定義を教えて」と1回聞き、`business_ontology` の検索結果に、8-3c で登録した説明（「成績として計上する保険料」）が入っているかを見る | 待たない。結果を表示して先へ進む |
 
-画面が使えない場合は、`data/eval/eval_p8_*.yaml` を使って SQL から実行できます（Part 5-10b と同じ形。8-6）。
+**検索への反映を待たない理由**: 承認した用語が検索で引けるようになるのは、検索の索引が次に更新されたあとで、最大6時間かかります（公式ドキュメント。検証では、承認から約1時間後でもまだ引けなかった）。反映を使うのは、段階2のエージェントだけです。
 
-> 評価の実行は、評価した時点のエージェントに付きます。8-2b・8-5a・8-5b のセルでエージェントを作り直す（`CREATE OR REPLACE AGENT`）と、それまでの評価は読めなくなり、8-5e が `'p8_1_sv' does not exists for Object: 'AGENCY_SALES_AGENT_SV'` のようなエラーになります。作り直したら、評価もやり直してください。次のセル（8-5e0）で、いまのエージェントにある評価の実行を確かめられます。
+- 段階3は、Cortex Sense がビルドのときに Business Ontology のドメインを直接読むため、反映を待たずに用語の定義を使えます（`status.json` の `sources` の `business_ontology` が `succeeded`）
+- 評価（8-5d2）の段階2は、反映のあとでも検索の結果を受け取れません（評価ではツールが `SYSTEM` として動くため。8-5e の確認ポイント）
+
+まだ反映されていないと表示された場合は、8-5f の段階2が段階1と同じような結果になります。反映のあとに 8-5f を実行し直すと、段階2で用語の質問（Q2・Q3）が直ります。
 """)
-    nb.sql("8-5e0 3つのエージェントにある評価の実行を見る", CONTEXT + """
--- いまのエージェントで実行した評価だけが出る（作り直す前の評価は出ない）。1つも出ないエージェントは、評価をやり直す
-SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
-       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
-       MIN(timestamp) AS started_at,
-       COUNT(*)       AS events
-FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SV', 'CORTEX AGENT'))
-WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
-GROUP BY agent_name, run_name
-UNION ALL
-SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
-       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
-       MIN(timestamp) AS started_at,
-       COUNT(*)       AS events
-FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_BON', 'CORTEX AGENT'))
-WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
-GROUP BY agent_name, run_name
-UNION ALL
-SELECT record_attributes:"snow.ai.observability.object.name"::STRING AS agent_name,
-       record_attributes:"snow.ai.observability.run.name"::STRING    AS run_name,
-       MIN(timestamp) AS started_at,
-       COUNT(*)       AS events
-FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SENSE', 'CORTEX AGENT'))
-WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL
-GROUP BY agent_name, run_name
-ORDER BY agent_name, started_at;
+    nb.py("8-5d ビルドが終わるのを待ち、検索への反映を確かめる", '''
+import json
+import time
+
+from snowflake.snowpark.context import get_active_session
+
+session = get_active_session()
+STATUS_SQL = """SELECT SYSTEM$CORTEX_AGENT_CORTEX_CONTEXT_BUILDER(
+  '{"action":"get-stage-file","parameters":{"name":"AGENCY_SALES_CONTEXT","database_name":"TM_HANDSON","schema_name":"SALES","path":"status.json"}}')"""
+# 8-3c で登録した「挙績」の説明にだけある言い回し。段階2の検索結果にこれが入れば、検索に反映されている
+BON_MARK = "成績として計上する保険料"
+BON_BODY = json.dumps({"messages": [{"role": "user", "content": [{"type": "text", "text": "挙績の定義を教えて"}]}]},
+                      ensure_ascii=False)
+
+
+def sense_state() -> str | None:
+    res = json.loads(session.sql(STATUS_SQL).collect()[0][0])
+    content = (res.get("response_structured") or {}).get("content")
+    return json.loads(content).get("state") if content else None
+
+
+# (1) Cortex Sense のビルドが終わるのを待つ（30秒ごと、上限60分）
+start = time.time()
+while (state := sense_state()) != "ready":
+    print(f"Cortex Sense のビルド: state = {state}（{int((time.time() - start) / 60)}分経過）", flush=True)
+    if time.time() - start > 60 * 60:
+        raise TimeoutError("Cortex Sense のビルドが60分以内に終わりませんでした。8-4d で状態を確かめ、時間をおいてこのセルを実行し直してください")
+    time.sleep(30)
+print("Cortex Sense のビルド: state = ready", flush=True)
+
+# (2) Business Ontology の検索への反映を、段階2のエージェントに1回聞いて確かめる（待たない）
+raw = json.loads(session.sql(
+    f"SELECT SNOWFLAKE.CORTEX.DATA_AGENT_RUN('tm_handson.app.agency_sales_agent_bon', $${BON_BODY}$$)").collect()[0][0])
+results = [json.dumps(c["tool_result"].get("content"), ensure_ascii=False) for c in raw.get("content", [])
+           if c.get("type") == "tool_result" and c["tool_result"].get("name") == "business_ontology"]
+if any(BON_MARK in r for r in results):
+    print("Business Ontology の検索: 反映済み（段階2が、挙績の定義を検索で引けた）")
+else:
+    print("Business Ontology の検索: まだ反映されていない（反映は承認から最大6時間）")
+    for r in results:
+        print("  検索の結果:", r[:200])
+    print("  このまま次へ進みます。8-5f の段階2は、反映のあとに 8-5f を実行し直すと、用語の質問（Q2・Q3）が直ります")
+''')
+    nb.md("8-5d2 の説明", """
+### 8-5d2 3つのエージェントを評価する
+
+Part 5 と同じ Cortex Agent evaluations で、3つのエージェントに同じ7問を聞いて採点します。設定は `data/eval/eval_p8_*.yaml`（Part 0 でステージ `@tm_handson.app.eval_config` に置いた）で、指標は answer_correctness と logical_consistency です。
+
+次のセルは、段階1の評価を始めて終わるまで待ち、続けて段階2・3の評価を始めて、両方が終わるまで待ちます。段階1の設定（`eval_p8_sv.yaml`）が評価のデータセット `AGENCY_SALES_EVAL_SQL` を作り、段階2・3はそれを使うためです。状態は30秒ごとに表示します（`INVOCATION_IN_PROGRESS` → `COMPUTATION_IN_PROGRESS` → `COMPLETED`）。
+
+- 実行名には、実行した時刻を付けます（`p8_1_sv_20261215_1030` など）。同じエージェントで同じ実行名は使えないため、このセルを何度実行しても重ならないようにしています
+- 結果は、Agent Studio の各エージェントの **評価** タブでも見られます
+- 8-2b・8-5a・8-5b のセルでエージェントを作り直す（`CREATE OR REPLACE AGENT`）と、それまでの評価は読めなくなります。作り直したら、このセルから実行し直してください
 """)
+    nb.py("8-5d2 3つのエージェントを評価する", '''
+import time
+from datetime import datetime
+
+from snowflake.snowpark.context import get_active_session
+
+session = get_active_session()
+session.sql("USE SCHEMA tm_handson.app").collect()   # SQL で実行する評価は、セッションの DB・スキーマで動く
+STAGE = "@tm_handson.app.eval_config"
+suffix = datetime.now().strftime("%Y%m%d_%H%M")
+SV, BON, SENSE = [(f"{name}_{suffix}", f"{STAGE}/{config}") for name, config in
+                  [("p8_1_sv", "eval_p8_sv.yaml"), ("p8_2_bon", "eval_p8_bon.yaml"), ("p8_3_sense", "eval_p8_sense.yaml")]]
+FINISHED = {"COMPLETED", "PARTIALLY_COMPLETED", "CANCELLED"}
+
+
+def evaluation(job: str, run: tuple[str, str]):
+    run_name, config = run
+    return session.sql(f"CALL EXECUTE_AI_EVALUATION('{job}', OBJECT_CONSTRUCT('run_name', '{run_name}'), '{config}')").collect()
+
+
+def wait_until_finished(runs: list, limit_min: int = 60) -> None:
+    start = time.time()
+    while True:
+        rows = {run[0]: evaluation("STATUS", run)[0] for run in runs}
+        print(f"{int((time.time() - start) / 60)}分経過:", ", ".join(f"{name} = {row['STATUS']}" for name, row in rows.items()))
+        if all(row["STATUS"] in FINISHED for row in rows.values()):
+            for name, row in rows.items():
+                if row["STATUS"] != "COMPLETED":
+                    print(name, "のエラー:", row["STATUS_DETAILS"])
+            return
+        if time.time() - start > limit_min * 60:
+            raise TimeoutError(f"評価が {limit_min}分以内に終わりませんでした。Agent Studio の評価タブで状態を確かめてください")
+        time.sleep(30)
+
+
+# 段階1の設定がデータセットを作るので、前に作ったものを消してから始める
+session.sql("DROP DATASET IF EXISTS tm_handson.app.agency_sales_eval_sql").collect()
+print(evaluation("START", SV)[0][0])
+wait_until_finished([SV])
+for run in (BON, SENSE):
+    print(evaluation("START", run)[0][0])
+wait_until_finished([BON, SENSE])
+print("評価の実行名:", SV[0], BON[0], SENSE[0])
+''')
     nb.sql("8-5e 3つのエージェントの点を質問ごとに並べる", CONTEXT + """
--- 実行名は、各エージェントの最新の評価の実行を選ぶ（画面で評価した p8_1_sv も、SQL で評価した p8_1_sv_sql も同じ）
--- 特定の実行を見たいときは、SET run1 = 'p8_1_sv'; のように書き換える
+-- 実行名は、各エージェントの最新の評価の実行を選ぶ（8-5d2 を実行し直すと、新しい実行が選ばれる）
+-- 特定の実行を見たいときは、SET run1 = 'p8_1_sv_20261215_1030'; のように書き換える（8-5d2 の最後に実行名が出る）
 SET run1 = (SELECT COALESCE(MAX_BY(record_attributes:"snow.ai.observability.run.name"::STRING, timestamp),
                              '（AGENCY_SALES_AGENT_SV の評価がない）')
             FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SV', 'CORTEX AGENT'))
@@ -3762,7 +3853,7 @@ SET run3 = (SELECT COALESCE(MAX_BY(record_attributes:"snow.ai.observability.run.
                              '（AGENCY_SALES_AGENT_SENSE の評価がない）')
             FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_OBSERVABILITY_EVENTS('TM_HANDSON', 'APP', 'AGENCY_SALES_AGENT_SENSE', 'CORTEX AGENT'))
             WHERE record_attributes:"snow.ai.observability.run.name" IS NOT NULL);
-SELECT $run1 AS run1, $run2 AS run2, $run3 AS run3;   -- 選んだ実行名（「評価がない」と出たら、そのエージェントの評価をやり直す）
+SELECT $run1 AS run1, $run2 AS run2, $run3 AS run3;   -- 選んだ実行名（「評価がない」と出たら、8-5d2 から実行し直す）
 
 WITH runs AS (
   SELECT '1 SV' AS stage, r.* FROM TABLE(SNOWFLAKE.LOCAL.GET_AI_EVALUATION_DATA(
@@ -3808,6 +3899,8 @@ ORDER BY test_id;
 ### 正解の値と SQL で突き合わせる
 
 評価のジャッジ（LLM）とは別に、**決まった比較は SQL で**行います（Part 2 と同じ考え方）。次のセルは、3つのエージェントに同じ7問を `DATA_AGENT_RUN` で投げ（21回を同時に流す。2〜3分）、回答の最初の段落（結論）に正解の値（`expected`）があり、誤りの値（`wrong`）がないかを数えます。
+
+> 8-5d で「Business Ontology の検索: まだ反映されていない」と出た場合、段階2は用語の定義を引けないので、段階1と同じような結果（1 / 7 前後）になります。反映のあと（承認から最大6時間）にこのセルを実行し直すと、段階2は 3 / 7 になります。段階3は反映を待たずに 7 / 7 になります。
 """)
     nb.py("8-5f 3つのエージェントの回答を正解の値と突き合わせる", '''
 import json
@@ -3875,11 +3968,11 @@ Cortex Sense には、回答のずれを見つけた人が**訂正**を記録で
 
 題材: 営業推進部から「月次報告の契約件数には、解約された契約を数えないでほしい」と連絡が来た。
 
-1. 訂正の前に、段階3に「海外旅行保険の契約件数は？」と聞く（プレビュータブか次のセル）
+1. 訂正の前に、段階3に「海外旅行保険の契約件数は？」と聞く（8-5g）
 2. 訂正を記録する（8-5g2）
-3. 同じ質問を聞き直す
+3. 同じ質問を聞き直す（8-5g3）
 
-> 訂正は削除できません（コンテキストを消すと一緒に消える）。記録する前に、内容を読み合わせます。
+> 訂正は削除できません（コンテキストを消すと一緒に消える）。記録する前に、内容を読み合わせます。8-5g2 は、実行するたびに訂正が1件記録されるので、1回だけ実行します。
 """)
     nb.sql("8-5g 訂正の前に聞く", CONTEXT + """
 SELECT TRY_PARSE_JSON(
@@ -3890,28 +3983,21 @@ SELECT TRY_PARSE_JSON(
 ):content AS content;
 """)
     nb.sql("8-5g2 訂正を記録する", CONTEXT + sections["8-5g2"])
+    nb.sql("8-5g3 訂正の後に聞き直す", CONTEXT + """
+-- 8-5g と同じ質問。訂正はビルドし直さなくても、次の質問から届く
+SELECT TRY_PARSE_JSON(
+  SNOWFLAKE.CORTEX.DATA_AGENT_RUN(
+    'tm_handson.app.agency_sales_agent_sense',
+    $${"messages": [{"role": "user", "content": [{"type": "text", "text": "海外旅行保険の契約件数は？"}]}]}$$
+  )
+):content AS content;
+""")
     nb.md("8-5g の確認ポイント", """
-**期待結果（2026-12-09 の検証）**: 訂正の前は **20件**（解約7件を含む。3回とも）。8-5g2 で `indexed: true`。訂正の後に 8-5g をもう一度実行すると **13件**（成立している契約だけ。3回とも）。訂正に関係しない Q1（保険料の合計 154,500円）と Q4（ちょいのり保険 60件。1日自動車保険には解約がない）は変わりませんでした。
+**期待結果（2026-12-09 の検証）**: 8-5g（訂正の前）は **20件**（解約7件を含む。3回とも）。8-5g2 で `indexed: true`。8-5g3（訂正の後）は **13件**（成立している契約だけ。3回とも）。訂正に関係しない Q1（保険料の合計 154,500円）と Q4（ちょいのり保険 60件。1日自動車保険には解約がない）は変わりませんでした。
 
 - `feedback_rule` には直し方を、`indexed_text` には「どんな質問のときに効かせるか」を、質問の言い方で書きます。照合に使われるのは `indexed_text` だけです（Cortex Code のスキルの手順書）
 - `triggering_query`（ずれが出た質問）と `expected_behavior`（正しい答え）を書いておくと、あとのビルドで訂正をコンテキストに取り込める対象になります
-""")
-    nb.md("8-6 の説明", """
-## 8-6 （後日）自分のアカウントで比べる
-
-8-4d の `state` が `ready` になったら、8-5d の画面の手順か、次のセルで評価を実行し、8-5e で並べます。8-5e は、各エージェントの最新の評価の実行を自動で選ぶので、SQL で実行した場合（`p8_1_sv_sql` など）も書き換えは要りません。エージェントを作り直したときは、評価もやり直します（8-5d の注記）。
-""")
-    nb.sql("8-6 （画面が使えない場合）3つのエージェントを SQL で評価する", CONTEXT + """
-USE SCHEMA tm_handson.app;
--- 1つ目の設定がデータセットを作る。やり直すときは先に消す（SQL で実行した場合のデータセットだけ）
-DROP DATASET IF EXISTS tm_handson.app.agency_sales_eval_sql;
-CALL EXECUTE_AI_EVALUATION('START', OBJECT_CONSTRUCT('run_name', 'p8_1_sv_sql'),    '@tm_handson.app.eval_config/eval_p8_sv.yaml');
-""")
-    nb.sql("8-6b （画面が使えない場合）段階2・3を評価する（8-6 が COMPLETED になってから）", CONTEXT + """
-USE SCHEMA tm_handson.app;
-CALL EXECUTE_AI_EVALUATION('STATUS', OBJECT_CONSTRUCT('run_name', 'p8_1_sv_sql'),   '@tm_handson.app.eval_config/eval_p8_sv.yaml');
-CALL EXECUTE_AI_EVALUATION('START',  OBJECT_CONSTRUCT('run_name', 'p8_2_bon_sql'),  '@tm_handson.app.eval_config/eval_p8_bon.yaml');
-CALL EXECUTE_AI_EVALUATION('START',  OBJECT_CONSTRUCT('run_name', 'p8_3_sense_sql'), '@tm_handson.app.eval_config/eval_p8_sense.yaml');
+- Notebook を上から実行し直すと、訂正はすでに入っているため、8-5g でも 13件になります
 """)
     nb.md("Part 8 のまとめ", """
 ## Part 8 のまとめ
